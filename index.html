@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>synk, gli appuntamenti da WhatsApp all’agenda</title>
-<meta name="description" content="Ti scrivono su WhatsApp, synk propone un orario libero e lo mette in agenda. Per chi lavora su appuntamento. Progetto in prova.">
+<meta name="description" content="Ti scrivono su WhatsApp, synk propone un orario libero e lo mette in agenda. Per officine, barbieri, studi e chiunque lavori su appuntamento.">
 <link rel="canonical" href="https://oakvx.github.io/synk/"><link rel="icon" href="assets/logo.svg" type="image/svg+xml"><meta name="theme-color" content="#a9dcc6">
-<meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:url" content="https://oakvx.github.io/synk/"><meta property="og:title" content="synk se l’è già segnato"><meta property="og:description" content="Ti scrivono su WhatsApp, synk propone un orario libero e lo mette in agenda. Per chi lavora su appuntamento. Progetto in prova."><meta property="og:image" content="https://oakvx.github.io/synk/docs/assets/anteprima-social.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:url" content="https://oakvx.github.io/synk/"><meta property="og:title" content="synk se l’è già segnato"><meta property="og:description" content="Ti scrivono su WhatsApp, synk propone un orario libero e lo mette in agenda. Per officine, barbieri, studi e chiunque lavori su appuntamento."><meta property="og:image" content="https://oakvx.github.io/synk/docs/assets/anteprima-social.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta name="twitter:card" content="summary_large_image">
 <style>
 @font-face{font-family:Onest;src:url(assets/onest.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:Penna;src:url(docs/brand/penna.woff2) format("woff2")}
@@ -12,7 +12,7 @@
 html{scroll-padding-top:90px;-webkit-text-size-adjust:100%}
 body{color-scheme:light;background:var(--mint);color:#000;font:450 17px/1.5 Onest,"Segoe UI",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2{font-weight:700;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}h2{font-size:clamp(2rem,4.6vw,3.6rem)}
-a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+a{color:inherit}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .pill{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:2px solid #000;border-radius:30px;background:#000;color:#fff;font-weight:650;text-decoration:none}.pill.line{background:none;color:#000}.pill:hover{translate:0 -2px}.pill{transition:translate .35s var(--spring)}
 .slip{background:#fff;clip-path:polygon(0 0,100% 0,100% calc(100% - 3px),0 100%)}
 .film{position:relative}.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
@@ -28,7 +28,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:f
 .say{width:27rem;padding:16px 24px 19px}.say small{display:flex;justify-content:space-between;color:#b0b0b0;font-size:.82rem}.say p{font-size:1.24rem;line-height:1.28;font-weight:600}.say.bot p{color:var(--mint)}.say.alert p{color:#ff9a84}
 @media(max-width:620px){.isle nav a:not(.logo,.cta,.keep){display:none}.say{width:calc(100vw - 20px)}}
 </style>
-<header class="isle" id="isle"><nav class="lay on" data-l="nav" aria-label="Sezioni"><a class="logo" href="#inizio" aria-label="synk, torna all'inizio"><svg viewBox="34 14 132 170" aria-hidden="true"><ellipse cx="100" cy="166" rx="44" ry="13" fill="#fff"/><path fill="#fff" d="M97 128h6V166h-6Z"/><path fill="#ffc83d" d="M68 108L160 118L132 148L40 138Z"/><path fill="#fff" d="M97 128V100H103V128Z"/><path fill="#ee4b2b" d="M42 92L134 78L158 108L66 122Z"/><path fill="#fff" d="M97 100V72H103V100Z"/><path fill="#fff" d="M64 51L156 63L136 93L44 81Z"/><path fill="#fff" d="M97 72V31L100 20L103 31V72Z"/></svg></a><a class="keep" href="#prova">Provalo</a><a href="#giornata">Una giornata</a><a href="#regole">Le regole</a><a href="#cofano">Come è fatto</a><a class="cta" href="#demo">Chiedi una demo</a></nav>
+<header class="isle" id="isle"><nav class="lay on" data-l="nav" aria-label="Sezioni"><a class="logo" href="#inizio" aria-label="synk, torna all'inizio"><svg viewBox="34 14 132 170" aria-hidden="true"><ellipse cx="100" cy="166" rx="44" ry="13" fill="#fff"/><path fill="#fff" d="M97 128h6V166h-6Z"/><path fill="#ffc83d" d="M68 108L160 118L132 148L40 138Z"/><path fill="#fff" d="M97 128V100H103V128Z"/><path fill="#ee4b2b" d="M42 92L134 78L158 108L66 122Z"/><path fill="#fff" d="M97 100V72H103V100Z"/><path fill="#fff" d="M64 51L156 63L136 93L44 81Z"/><path fill="#fff" d="M97 72V31L100 20L103 31V72Z"/></svg></a><a class="keep" href="#prova">Provalo</a><a href="#conto">Quanto ti costa</a><a href="#giornata">Una giornata</a><a href="#domande">Domande</a><a class="cta" href="#demo">Chiedi una demo</a></nav>
 <div class="lay say" data-l="say" id="say"><small><span id="sayWho"></span><span id="sayWhere"></span></small><p id="sayText"></p></div></header>
 
 <style>
@@ -38,13 +38,13 @@ a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:f
 #rig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;backface-visibility:visible}
 #notes{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
 .note{position:absolute;left:0;top:0;padding:.5em .62em .42em;background:#fff;color:#1b3fae;font:400 clamp(20px,2.5vw,36px)/1 Penna,cursive;white-space:nowrap;clip-path:polygon(0 0,100% 2%,98.5% 100%,1% 97%);will-change:transform}
-#inizio h1{position:absolute;left:var(--gut);bottom:max(7vh,46px);max-width:17.5em;font-size:clamp(1.95rem,4.7vw,4.1rem)}
-#after{position:absolute;left:var(--gut);right:var(--gut);top:67%;text-align:center;color:#000;opacity:0;visibility:hidden}#after p{font-size:clamp(1.35rem,2.7vw,2.2rem);font-weight:650;letter-spacing:-.012em;line-height:1.28}#after div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:26px}
-.still #inizio{height:auto}.still #inizio .stage{position:relative;height:auto;min-height:100svh;display:grid;align-content:center;gap:40px;padding:110px var(--gut) 60px;background:var(--mint);color:#000}.still #inizio :is(#mint,#notes){display:none}.still #inizio :is(#rig,h1,#after){position:relative;left:auto;right:auto;top:auto;bottom:auto;translate:none;opacity:1;visibility:visible;margin-inline:auto}.still #inizio h1{order:-1;text-align:center}
+#h1{position:absolute;left:var(--gut);right:var(--gut);bottom:max(6vh,40px)}#h1 h1{max-width:17.5em;font-size:clamp(1.95rem,min(4.7vw,8.4vh),4.1rem)}#h1 p{margin-top:18px;max-width:38ch;font-size:clamp(1.08rem,1.6vw,1.4rem);line-height:1.4}
+#after{position:absolute;left:var(--gut);right:var(--gut);top:67%;text-align:center;color:#000;opacity:0;visibility:hidden}#after p{font-size:clamp(1.35rem,2.7vw,2.2rem);font-weight:650;letter-spacing:-.012em;line-height:1.28}#after .sub{margin:12px auto 0;max-width:46ch;font-size:clamp(1.02rem,1.4vw,1.2rem);font-weight:450;letter-spacing:0;line-height:1.45}#after div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:26px}
+.still #inizio{height:auto}.still #inizio .stage{position:relative;height:auto;min-height:100svh;display:grid;align-content:center;gap:40px;padding:110px var(--gut) 60px;background:var(--mint);color:#000}.still #inizio :is(#mint,#notes){display:none}.still #inizio :is(#rig,#h1,#after){position:relative;left:auto;right:auto;top:auto;bottom:auto;translate:none;opacity:1;visibility:visible;margin-inline:auto}.still #h1{order:-1;text-align:center}.still #h1 :is(h1,p){margin-inline:auto}
 </style>
 <section class="film" id="inizio" aria-label="synk"><div class="stage" id="hero"><div id="mint"></div><div id="rig" aria-hidden="true"></div><div id="notes" aria-hidden="true"></div>
-<h1 id="h1">«L’altro giorno m’ha scritto la Gianfranca e non me lo son mica scritto.»</h1>
-<div id="after"><p>Ti scrivono su WhatsApp.<br>synk se l’è già segnato.</p><div><a class="pill" href="#prova">Provalo</a><a class="pill line" href="#demo">Chiedi una demo</a></div></div></div></section>
+<div id="h1"><h1>«L’altro giorno m’ha scritto la Gianfranca e non me lo son mica scritto.»</h1><p>synk risponde ai clienti su WhatsApp e segna gli appuntamenti al posto tuo.</p></div>
+<div id="after"><p>Ti scrivono su WhatsApp.<br>synk se l’è già segnato.</p><p class="sub">Tu lavori. Lui risponde, trova il posto libero e lo mette in agenda.</p><div><a class="pill" href="#prova">Provalo</a><a class="pill line" href="#demo">Chiedi una demo</a></div></div></div></section>
 
 <style>
 #prova{padding:clamp(90px,12vh,150px) var(--gut) clamp(70px,10vh,130px);max-width:1360px;margin:auto}
@@ -61,10 +61,28 @@ a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:f
 .fly{position:fixed;z-index:60;padding:7px 10px;background:var(--red);font-weight:700;overflow:hidden;white-space:nowrap;pointer-events:none}
 @media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}.chat{height:380px;min-height:0}.col{min-height:330px}}
 </style>
-<section id="prova"><h2>Scrivigli come scriveresti a chiunque.</h2><p>Lui capisce «verso le 4», trova un orario libero e lo mette in agenda. Scegli un mestiere e cosa succede.</p>
+<section id="prova"><h2>Scrivigli come scriveresti a chiunque.</h2><p>I tuoi clienti non installano niente: ti scrivono come hanno sempre fatto. Lui capisce «verso le 4», trova un orario libero e lo mette in agenda. Scegli un mestiere e cosa succede.</p>
 <div class="pick trade" role="group" aria-label="Mestiere" id="trades"></div>
 <div class="play"><div><div class="chat" id="chat" aria-live="polite"></div><div class="pick" role="group" aria-label="Cosa scrive il cliente" id="acts"></div></div><div class="board" id="board"></div></div>
 <p class="tiny">Conversazione e agenda d’esempio, nomi inventati.</p></section>
+
+<style>
+#conto{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(44px,7vw,120px);align-items:center;padding:clamp(100px,14vh,160px) max(var(--gut),(100vw - 1240px)/2);background:var(--bottle);color:#fff}
+#conto h2+p{margin:16px 0 40px;font-size:1.15rem;max-width:38ch}
+.quant{display:block;margin-top:30px}.quant span{display:flex;justify-content:space-between;align-items:baseline;gap:20px;font-weight:600;line-height:1.35}.quant output{font-size:1.9rem;font-weight:700}
+.quant input{appearance:none;-webkit-appearance:none;display:block;width:100%;height:44px;margin:0;background:linear-gradient(#fff,#fff) 0 50%/100% 3px no-repeat;cursor:grab}.quant input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;border:0;background:#fff;box-shadow:0 0 0 6px var(--bottle)}.quant input::-moz-range-thumb{width:34px;height:34px;border-radius:50%;border:0;background:#fff;box-shadow:0 0 0 6px var(--bottle)}.quant input:focus-visible{outline-color:var(--butter)}
+.somma{display:flex;align-items:last baseline;gap:.12em;font-size:clamp(6rem,15vw,13.5rem);font-weight:800;line-height:.86;letter-spacing:-.045em}.somma small{font-size:.24em;font-weight:700;letter-spacing:-.015em;line-height:1.1}
+#conto .frase{margin-top:18px;font-size:1.25rem;max-width:34ch}
+.mese{display:grid;grid-template-columns:repeat(11,1fr);gap:clamp(4px,.6vw,8px);margin:30px 0 10px}.mese i{aspect-ratio:1;background:linear-gradient(var(--red),var(--red)) 0 0/var(--q,0%) 100% no-repeat #fff;clip-path:polygon(0 0,100% 0,100% 94%,0 100%);transition:background-size .35s}
+#conto .tiny{margin:0;color:#cfe6dc}#conto .pill{margin-top:30px;background:#fff;color:#000;border-color:#fff}
+@media(max-width:860px){#conto{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="conto"><div><h2>Quanto ti costa rispondere a tutti?</h2><p>Metti i tuoi numeri. Il conto si fa da solo.</p>
+<label class="quant"><span>Persone che ti scrivono per un appuntamento, ogni giorno <output id="qn">12</output></span><input type="range" id="rn" min="1" max="40" value="12"></label>
+<label class="quant"><span>Minuti per ognuna, tra leggere, guardare l’agenda e segnare <output id="qm">4</output></span><input type="range" id="rm" min="1" max="10" value="4"></label></div>
+<div><p class="somma"><span id="ore">18</span><small id="oreu">ore<br>al mese</small></p><p class="frase" id="frase">Sono 2,2 giornate da otto ore, passate a scrivere «sì, alle 4 va bene».</p>
+<div class="mese" id="mese" aria-hidden="true"></div><p class="tiny">Un mese da 22 giorni di lavoro. In rosso, quelli che se ne vanno così.</p>
+<a class="pill" href="#demo">Fammi vedere come fa synk</a></div></section>
 
 <style>
 #giornata{height:760vh}#giornata .stage{background:var(--butter)}
@@ -74,7 +92,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:f
 #moments{position:absolute;left:var(--gut);top:clamp(100px,17vh,170px);width:min(31rem,58vw);list-style:none;padding:0}#moments li{position:absolute;inset:0 0 auto;opacity:0;translate:0 26px;transition:opacity .3s,translate .6s var(--spring)}#moments li.on{opacity:1;translate:0}#moments h2{font-size:clamp(1.7rem,3.7vw,3.1rem)}#moments p{margin-top:12px;font-size:1.12rem;max-width:34ch}#moments time{display:none}
 #pile{position:absolute;right:max(3vw,6px);bottom:3vh;height:min(76vh,760px);width:auto;overflow:visible}
 .still #giornata{height:auto}.still #giornata .stage{position:static;height:auto;background:var(--butter);padding:80px var(--gut)}.still #giornata :is(.sky,.sun,#clock,#pile){display:none}.still #moments{position:static;width:auto;display:grid;gap:34px}.still #moments li{position:static;opacity:1;translate:0}.still #moments time{display:block;font-weight:700}
-@media(max-width:900px){#pile{height:50vh;bottom:calc(24vw + 14px);right:0}}@media(max-width:700px){#moments{width:auto;right:var(--gut);top:96px}#after{top:59%}}
+@media(max-width:900px){#pile{height:50vh;bottom:calc(24vw + 14px);right:0}}@media(max-height:730px) and (min-width:701px){.note:nth-child(9){display:none}}@media(max-width:700px){.note:nth-child(8){display:none}#moments{width:auto;right:var(--gut);top:96px}#after{top:59%}}
 </style>
 <section class="film" id="giornata" aria-label="Una giornata con synk"><div class="stage" id="day"><ol id="moments">
 <li><time>07:50</time><h2>Accendi il computer.</h2><p>synk rilegge i messaggi arrivati mentre era spento e risponde a quelli ancora da leggere.</p></li>
@@ -113,36 +131,48 @@ a{color:inherit}button,input{font:inherit;color:inherit}button{cursor:pointer}:f
 </div>
 
 <style>
-#cofano{background:#000;color:#fff;padding:clamp(110px,15vh,170px) max(var(--gut),(100vw - 1240px)/2) clamp(90px,13vh,150px)}#cofano>p{margin-top:16px;font-size:1.15rem;max-width:60ch}
+#domande{background:#000;color:#fff;padding:clamp(110px,15vh,170px) max(var(--gut),(100vw - 1240px)/2) clamp(90px,13vh,150px)}#domande>p{margin-top:16px;font-size:1.15rem;max-width:60ch}
 #wires{display:block;width:100%;height:auto;margin-block:clamp(36px,6vh,70px)}#wires text{font:700 21px Onest,sans-serif;fill:#000}#wires .s{font-size:16px;font-weight:500}#wires .w{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:2 11;stroke-linecap:round}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:34px clamp(24px,4vw,60px)}.facts h3{font-size:1.2rem;font-weight:700;margin-bottom:6px}.facts p{color:#cfcfcf}
-#cofano .pill{background:#fff;color:#000;border-color:#fff;margin-top:40px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:44px clamp(24px,4vw,60px)}.facts h3{font-size:1.3rem;line-height:1.25;font-weight:700;margin-bottom:6px}.facts p{color:#cfcfcf}.facts a{color:#fff}
+#domande .code{margin-top:54px;color:#cfcfcf;font-size:1rem}#domande .code a{color:#fff}
 #wiresTall{display:none;width:100%;max-width:440px;margin:44px auto}#wiresTall text{font:700 19px Onest,sans-serif;fill:#000}#wiresTall .s{font-size:14.5px;font-weight:500}#wiresTall .w{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:2 10;stroke-linecap:round}
 @media(max-width:700px){#wires{display:none}#wiresTall{display:block}}
 </style>
-<section id="cofano"><h2>Gira sul tuo computer. I dati restano lì.</h2><p>Clienti, appuntamenti e conversazioni stanno in un database locale. Fuori escono solo i messaggi su WhatsApp e gli eventi sul tuo Google Calendar.</p>
-<svg id="wires" viewBox="0 0 1240 380" role="img" aria-label="WhatsApp parla con il bot sul tuo computer, che scrive nel database, nella dashboard e su Google Calendar">
+<section id="domande"><h2>I tuoi clienti restano tuoi.</h2><p>synk gira sul computer della tua attività: nomi, numeri e conversazioni stanno lì. Fuori escono solo i messaggi su WhatsApp e gli appuntamenti sul tuo Google Calendar.</p>
+<svg id="wires" viewBox="0 0 1240 380" role="img" aria-label="I messaggi di WhatsApp arrivano a synk sul tuo computer. Lui li segna in agenda, te li mostra sullo schermo e li copia su Google Calendar">
 <path class="w" id="w1" d="M250 190C330 190 330 120 420 120"/><path class="w" id="w2" d="M620 120C700 120 660 262 740 262" /><path class="w" id="w3" d="M620 105C700 105 660 96 740 96"/><path class="w" id="w4" d="M905 96C980 96 960 190 1040 190"/>
 <path d="M352 22L950 8L962 366L340 372Z" fill="none" stroke="#fff" stroke-width="3"/><text x="372" y="348" style="fill:#fff">Il tuo computer</text>
-<g><path d="M20 148L246 138L252 238L26 244Z" fill="#a9dcc6"/><text x="48" y="200">WhatsApp</text></g><g><path d="M420 74L618 66L624 172L414 176Z" fill="#fff"/><text x="444" y="117">Il bot</text><text class="s" x="444" y="143">Node.js</text></g>
-<g><path d="M740 46L908 52L902 146L736 150Z" fill="#ffc83d"/><text x="762" y="93">Il database</text><text class="s" x="762" y="119">PostgreSQL</text></g><g><path d="M738 214L930 208L934 316L742 312Z" fill="#ee4b2b"/><text x="762" y="256">La dashboard</text><text class="s" x="762" y="282">PHP</text></g>
+<g><path d="M20 148L246 138L252 238L26 244Z" fill="#a9dcc6"/><text x="48" y="200">WhatsApp</text></g><g><path d="M420 74L618 66L624 172L414 176Z" fill="#fff"/><text x="444" y="117">synk</text><text class="s" x="444" y="143">risponde e segna</text></g>
+<g><path d="M740 46L908 52L902 146L736 150Z" fill="#ffc83d"/><text x="762" y="93">L’agenda</text><text class="s" x="762" y="119">chi, cosa, quando</text></g><g><path d="M738 214L930 208L934 316L742 312Z" fill="#ee4b2b"/><text x="762" y="256">Il tuo schermo</text><text class="s" x="762" y="282">guardi e decidi</text></g>
 <g><path d="M1040 142L1222 136L1216 244L1036 240Z" fill="#a9dcc6"/><text x="1062" y="184">Google</text><text x="1062" y="211">Calendar</text></g><g id="parcels"></g></svg>
-<svg id="wiresTall" viewBox="0 0 360 610" aria-hidden="true"><path class="w" id="v1" d="M180 80C180 120 178 130 178 170"/><path class="w" id="v2" d="M178 250C178 300 262 280 262 330"/><path class="w" id="v3" d="M178 250C178 300 98 280 98 330"/><path class="w" id="v4" d="M98 410C98 480 180 460 180 530"/><path d="M12 130L346 122L350 462L8 468Z" fill="none" stroke="#fff" stroke-width="3"/><text x="206" y="446" style="fill:#fff">Il tuo computer</text><path d="M84 12L278 6L282 78L80 82Z" fill="#a9dcc6"/><text x="134" y="50">WhatsApp</text><path d="M92 172L264 166L268 248L88 252Z" fill="#fff"/><text x="112" y="205">Il bot</text><text class="s" x="112" y="228">Node.js</text><path d="M28 332L172 328L168 410L24 413Z" fill="#ffc83d"/><text x="42" y="367">Il database</text><text class="s" x="42" y="390">PostgreSQL</text><path d="M190 330L334 325L338 407L193 411Z" fill="#ee4b2b"/><text x="204" y="364">La dashboard</text><text class="s" x="204" y="387">PHP</text><path d="M78 532L284 526L280 600L74 604Z" fill="#a9dcc6"/><text x="98" y="572">Google Calendar</text><g id="parcelsTall"></g></svg>
-<div class="facts"><div><h3>Provato prima di uscire</h3><p>Più di 500 prove automatiche a ogni modifica. Le conversazioni girano contro un database vero.</p></div><div><h3>WhatsApp si scollega? L’agenda no</h3><p>Dashboard e Google continuano. Il collegamento è come WhatsApp Web, non l’API ufficiale: un aggiornamento di WhatsApp può interromperlo.</p></div><div><h3>È una versione di prova</h3><p>La 1.3.0-rc.1 va collaudata prima di usarla con clienti veri. Il codice si può leggere, per usarlo in un’attività serve un accordo.</p></div></div>
-<a class="pill" href="https://github.com/oakvx/synk">Guarda il codice</a></section>
+<svg id="wiresTall" viewBox="0 0 360 610" aria-hidden="true"><path class="w" id="v1" d="M180 80C180 120 178 130 178 170"/><path class="w" id="v2" d="M178 250C178 300 262 280 262 330"/><path class="w" id="v3" d="M178 250C178 300 98 280 98 330"/><path class="w" id="v4" d="M98 410C98 480 180 460 180 530"/><path d="M12 130L346 122L350 462L8 468Z" fill="none" stroke="#fff" stroke-width="3"/><text x="206" y="446" style="fill:#fff">Il tuo computer</text><path d="M84 12L278 6L282 78L80 82Z" fill="#a9dcc6"/><text x="134" y="50">WhatsApp</text><path d="M92 172L264 166L268 248L88 252Z" fill="#fff"/><text x="112" y="205">synk</text><text class="s" x="112" y="228">risponde e segna</text><path d="M28 332L172 328L168 410L24 413Z" fill="#ffc83d"/><text x="42" y="367">L’agenda</text><text class="s" x="42" y="390">chi, cosa, quando</text><path d="M190 330L334 325L338 407L193 411Z" fill="#ee4b2b"/><text x="204" y="364">Il tuo schermo</text><text class="s" x="204" y="387">guardi e decidi</text><path d="M78 532L284 526L280 600L74 604Z" fill="#a9dcc6"/><text x="98" y="572">Google Calendar</text><g id="parcelsTall"></g></svg>
+<div class="facts"><div><h3>I clienti devono installare qualcosa?</h3><p>No. Scrivono al tuo WhatsApp come adesso, anche con gli errori e i «verso le 4».</p></div><div><h3>Devo cambiare numero?</h3><p>No. Colleghi il tuo WhatsApp con un codice QR, come fai con WhatsApp Web. Non è il collegamento ufficiale: se un aggiornamento lo interrompe, l’agenda va avanti lo stesso.</p></div><div><h3>E se sbaglia?</h3><p>Sposti o disdici tu, con un tocco. Se preferisci, ogni prenotazione aspetta il tuo sì prima di essere confermata.</p></div><div><h3>Cosa mi serve?</h3><p>Un computer Windows acceso mentre lavori e un account Google. Se lo spegni, alla riaccensione synk riprende i messaggi non letti degli ultimi due giorni.</p></div><div><h3>Quanto costa?</h3><p>Non c’è un listino: dipende da come lavori. Ne parliamo nella demo, prima che tu decida qualcosa.</p></div><div><h3>Posso usarlo da domani?</h3><p>È ancora una versione di prova. Prima lo guardiamo insieme con dati inventati, poi si vede se fa per te. Per usarlo in un’attività si fa un <a href="#accordo">accordo scritto</a>.</p></div></div>
+<p class="code">Hai un nipote che ci capisce? <a href="https://github.com/oakvx/synk">Fagli leggere il codice</a>.</p></section>
 
 <style>
-#demo{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,5vw,80px);align-items:end;min-height:100vh;padding:110px var(--gut) 0;overflow:clip}
-#demo .txt{align-self:center;padding-bottom:60px}#demo h2{font-size:clamp(2.3rem,5.4vw,4.6rem)}#demo form{display:flex;max-width:32rem;margin:28px 0 10px;padding:6px;border-radius:34px;background:#000}#demo form:focus-within{outline:3px solid var(--red);outline-offset:3px}#demo input{flex:1;height:52px;padding:0 20px;border:0;background:none;color:#fff;font-size:1.05rem;outline:0}#demo input::placeholder{color:#b5b5b5}#demo form button{min-height:52px;padding:0 24px;border:0;border-radius:28px;background:#fff;color:#000;font-weight:700}
-#demo .ask{margin-top:46px;font-size:1.15rem;max-width:44ch}#demo .ask .pill{margin-top:16px}#last{display:block;width:100%;height:min(82vh,760px);overflow:visible}
+#dimentica{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,5vw,80px);align-items:end;min-height:100vh;padding:110px var(--gut) 0;overflow:clip}
+#dimentica .txt{align-self:center;padding-bottom:60px}#dimentica h2{font-size:clamp(2.3rem,5.4vw,4.6rem)}#dimentica form{display:flex;max-width:32rem;margin:28px 0 10px;padding:6px;border-radius:34px;background:#000}#dimentica form:focus-within{outline:3px solid var(--red);outline-offset:3px}#dimentica input{flex:1;height:52px;padding:0 20px;border:0;background:none;color:#fff;font-size:1.05rem;outline:0}#dimentica input::placeholder{color:#b5b5b5}#dimentica form button{min-height:52px;padding:0 24px;border:0;border-radius:28px;background:#fff;color:#000;font-weight:700}
+#last{display:block;width:100%;height:min(82vh,760px);overflow:visible}
 #last .hand{font:400 25px Penna,cursive;fill:#1b3fae}
-footer{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:26px var(--gut) 30px;background:var(--bottle);color:#fff;font-size:.95rem}footer span{margin-right:auto}
-@media(max-width:780px){#demo{grid-template-columns:minmax(0,1fr)}#demo .txt{padding-bottom:0}#last{height:56vh}}
+@media(max-width:780px){#dimentica{grid-template-columns:minmax(0,1fr)}#dimentica .txt{padding-bottom:0}#last{height:56vh}}
+#demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(36px,6vw,100px);align-items:start;padding:clamp(100px,14vh,160px) max(var(--gut),(100vw - 1240px)/2);background:var(--red)}
+#demo h2{font-size:clamp(2.3rem,5.4vw,4.6rem)}#demo .txt>p{margin-top:20px;font-size:1.2rem;max-width:36ch}#demo .txt a{font-weight:700;text-underline-offset:.18em}
+#chiedi{display:grid;gap:22px;padding:clamp(26px,3.4vw,46px) clamp(22px,3.2vw,44px) clamp(32px,3.8vw,52px);background:#fff;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),0 100%)}
+#chiedi label{display:grid;gap:4px;font-weight:650}#chiedi :is(input,textarea){width:100%;padding:8px 0 9px;border:0;border-bottom:2px solid #000;border-radius:0;background:none;font-weight:450;font-size:1.12rem;line-height:1.4}#chiedi textarea{resize:vertical;min-height:5.6em}#chiedi ::placeholder{color:#5f6b66;opacity:1}#chiedi :is(input,textarea):focus-visible{outline:0;border-color:var(--red);box-shadow:0 2px 0 var(--red)}
+#chiedi .scelta{padding:0;border:0}#chiedi legend{padding:0;margin-bottom:10px;font-weight:650}.scelta div{display:flex;padding:5px;border-radius:32px;background:#000;color:#fff}#chiedi .scelta label{position:relative;flex:1 1 auto;display:grid;place-items:center;min-height:46px;padding:0 clamp(10px,1.6vw,20px);border-radius:26px;text-align:center;line-height:1.15;cursor:pointer;transition:background .25s,color .25s}#chiedi .scelta input{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;border:0;opacity:0;cursor:pointer}#chiedi .scelta label:first-child{white-space:nowrap;min-width:max-content}.scelta label:has(:checked){background:#fff;color:#000}.scelta label:has(:focus-visible){outline:3px solid var(--red);outline-offset:3px}
+#chiedi [hidden]{display:none}#chiedi .tiny{margin:0}#chiedi .pill{justify-self:start;min-height:54px;padding:0 30px;font-size:1.08rem}#pronta{padding-top:20px;border-top:2px dashed rgb(0 0 0/.4)}#pronta p{margin-bottom:14px}#pronta .pill{min-height:46px;font-size:1rem;padding:0 22px}
+@media(max-width:860px){#demo{grid-template-columns:minmax(0,1fr)}}
+footer{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:26px var(--gut) 30px;background:var(--bottle);color:#fff;font-size:.95rem}footer span{flex:1 1 34ch;margin-right:auto}
+footer>a{display:inline-flex;align-items:center;min-height:44px}
 </style>
-<section id="demo"><div class="txt"><h2>E tu, cosa ti stai dimenticando?</h2><form id="mine"><input id="what" maxlength="24" autocomplete="off" aria-label="Scrivi un foglietto" placeholder="richiamare Piero"><button>Infilza</button></form><p class="tiny">Resta in questa pagina, non lo legge nessuno.</p>
-<div class="ask"><p>Prendi appuntamenti su WhatsApp e vuoi vedere synk al lavoro? La richiesta passa da GitHub ed è pubblica: non scriverci numeri di telefono.</p><a class="pill" href="https://github.com/oakvx/synk/issues/new?template=richiesta-demo.yml">Chiedi una demo</a></div></div>
+<section id="dimentica"><div class="txt"><h2>E tu, cosa ti stai dimenticando?</h2><form id="mine"><input id="what" maxlength="24" autocomplete="off" aria-label="Scrivi un foglietto" placeholder="richiamare Piero"><button>Infilza</button></form><p class="tiny">Resta in questa pagina, non lo legge nessuno.</p>
+</div>
 <svg id="last" viewBox="30 0 290 430" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg></section>
-<footer><span>synk, 2026. WhatsApp e Google Calendar sono marchi dei rispettivi proprietari, non collegati a synk.</span><a href="https://github.com/oakvx/synk">GitHub</a><a href="https://github.com/oakvx/synk/blob/master/LICENSE.md">Licenza</a></footer>
+<section id="demo"><div class="txt"><h2>Te lo faccio vedere con i tuoi orari.</h2><p>Raccontami come lavori: servizi, persone, giorni. Prepariamo synk come se fosse già il tuo, con clienti inventati, e provi a scrivergli.</p><p>Ti rispondo io che l’ho fatto, Gabriele, <a href="https://oakvx.github.io/">@oakvx</a>. Se preferisci scrivermi e basta: <a href="mailto:oakvx7@gmail.com?subject=Demo%20di%20synk">oakvx7@gmail.com</a></p></div>
+<form id="chiedi" action="mailto:oakvx7@gmail.com" method="post" enctype="text/plain"><fieldset class="scelta" id="accordo"><legend>Cosa ti serve?</legend><div><label><input type="radio" name="tipo" value="demo" checked>Una demo</label><label><input type="radio" name="tipo" value="accordo">Un accordo per l’azienda</label></div></fieldset><label>Come ti chiami?<input name="nome" autocomplete="name" maxlength="60" required placeholder="Gianfranca Bo"></label><label id="ditta" hidden>Come si chiama l’azienda?<input name="azienda" autocomplete="organization" maxlength="80" disabled placeholder="Officina Moretti"></label><label><span id="chi">Che lavoro fai?</span><input name="lavoro" maxlength="80" required placeholder="Ho un’officina a Sassuolo, siamo in tre"></label><label><span id="cosa">Cosa ti fa perdere più tempo?</span><textarea name="tempo" rows="3" maxlength="700" placeholder="Mi scrivono la sera e la mattina non ritrovo più i messaggi"></textarea></label>
+<button class="pill" id="manda">Chiedi una demo</button><p class="tiny">Si apre la tua posta con il messaggio già scritto: lo rileggi e lo mandi tu. Questa pagina non salva niente.</p>
+<div id="pronta" role="status" hidden><p>La mail è scritta, manca solo il tuo invio. Se la posta non si è aperta, copia il messaggio e mandalo a <b>oakvx7@gmail.com</b>.</p><button class="pill line" type="button" id="copia">Copia il messaggio</button></div></form></section>
+<footer><span>synk, 2026, fatto da <a href="https://oakvx.github.io/">@oakvx</a>. WhatsApp e Google Calendar sono marchi dei rispettivi proprietari, non collegati a synk.</span><a href="https://github.com/oakvx/synk/issues">Segnala un problema</a><a href="https://github.com/oakvx/synk">GitHub</a><a href="https://github.com/oakvx/synk/blob/master/LICENSE.md">Licenza</a></footer>
 
 <script>
 {
@@ -163,7 +193,7 @@ const pieces=[
  {d:`<path d="M${quad(72,TILT[2])}Z" fill="#fff"/>`,c:[100,72],z:60,off:[-20,-40,-22]},{d:'<path d="M97 72V31L100 20L103 31V72Z"/>',c:[100,46],z:150,off:[10,-30,24]},
  ...LETTERS.map((l,i)=>({d:`<path transform="translate(187.7 140)" d="${l.d}"/>`,c:[187.7+l.cx,140+l.cy],z:[260,-170,360,40][i],off:[[30,-60,-30],[-20,50,24],[40,40,-18],[10,-40,34]][i],letter:1}))];
 const rig=$('#rig');rig.innerHTML=pieces.map(p=>`<svg viewBox="34 14 398 170" style="transform-origin:${(p.c[0]-34)/3.98}% ${(p.c[1]-14)/1.7}%">${p.d}</svg>`).join('');const layers=[...rig.children];
-const NOTES=[['Gianfranca giov??',.57,.19,-9,240],['richiamare Piero!!',.82,.34,11,-200],['4 o 4 e mezza?',.16,.2,7,320],['chi era Enzo?',.29,.35,-16,-320],['freni sig. Moretti',.72,.55,-6,120],['spostare Ida',.08,.37,13,-120],['NON DIMENTICARE',.33,.14,5,60],['Tea dopo le 4',.88,.72,-9,380],['sabato chiuso?',.13,.52,9,180],['chiedere a Marta',.9,.13,17,-60],['335…  ???',.47,.37,-20,-260]];
+const NOTES=[['Gianfranca giov??',.57,.19,-9,240],['richiamare Piero!!',.82,.34,11,-200],['4 o 4 e mezza?',.16,.2,7,320],['chi era Enzo?',.29,.35,-16,-320],['freni sig. Moretti',.72,.55,-6,120],['spostare Ida',.08,.37,13,-120],['NON DIMENTICARE',.33,.14,5,60],['Tea dopo le 4',.88,.72,-9,380],['sabato chiuso?',.17,.47,9,180],['chiedere a Marta',.9,.13,17,-60],['335…  ???',.47,.37,-20,-260]];
 const box=$('#notes');box.innerHTML=NOTES.map(([t])=>`<span class="note">${t}</span>`).join('');const papers=[...box.children];
 let px=0,py=0,mx=0,my=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;wake()}},{passive:true});
 function hero(p,t){
@@ -209,7 +239,7 @@ else{pieces.forEach((q,i)=>{layers[i].style.fill='#000'});moments.forEach(l=>l.c
 // ---- isola ----
 const isle=$('#isle');let hush;function fit(){const l=$('.lay.on');isle.style.width=l.offsetWidth+'px';isle.style.height=l.offsetHeight+'px'}
 function layer(n){all('.lay').forEach(l=>l.classList.toggle('on',l.dataset.l===n));fit()}
-function tell(who,text,kind='',ms=2600){clearTimeout(hush);$('#sayWho').textContent=who;$('#sayWhere').textContent=kind==='alert'?'Rispondi tu':'WhatsApp';$('#sayText').textContent=text;$('#say').className='lay say on '+kind;layer('say');hush=setTimeout(()=>layer('nav'),ms)}
+function tell(who,text,kind='',ms=2600,where){clearTimeout(hush);$('#sayWho').textContent=who;$('#sayWhere').textContent=where||(kind==='alert'?'Rispondi tu':'WhatsApp');$('#sayText').textContent=text;$('#say').className='lay say on '+kind;layer('say');hush=setTimeout(()=>layer('nav'),ms)}
 document.fonts.ready.then(fit);addEventListener('resize',fit);isle.addEventListener('focusin',()=>layer('nav'));
 
 // ---- la prova ----
@@ -230,12 +260,13 @@ async function act(k){const me=++run,ok=()=>me===run,[what,price,ask,,why]=TR[tr
  if(k==='sposta'){await say('ho un imprevisto, si può fare dopo le 5?');await wait(1500);await bot('Oggi, orari liberi:\n17:00 • 17:30\n\nScrivimi l’orario che preferisci, oppure un altro giorno.');await wait(1500);await say('17:30 ottimo');await wait(900);await bot('Spostato: *oggi alle 17:30*.');if(ok()){placed.classList.add('new');placed.style.top=3.5/ROOM*100+'%';placed.lastChild.textContent=`${HOUR(3.5)} ${what}`;await wait(2600);if(ok())placed.classList.remove('new')}}
  if(k==='persona'){await say(why);await wait(1200);await say('posso parlare con qualcuno?');await wait(1000);await bot('Certo. Ho avvisato: ti risponde una persona qui appena può.');if(ok()&&near())tell('Gianfranca','Chiede di te. Il bot in quella chat si è fermato.','alert',4200)}
  if(k==='orari'){await say('sabato siete aperti?');await wait(1200);await bot('Sabato siamo aperti dalle 8:30 alle 13:00.');await wait(1200);await say('ah ok allora ci penso',false);await wait(700);await bot('Va bene. Quando vuoi scrivi *prenota*.')}}
-pick('#trades',{officina:'Officina',barbiere:'Barbiere',ripetizioni:'Ripetizioni',toelettatura:'Toelettatura'},k=>{trade=k;press('#trades',k);board();act('prenota')});pick('#acts',ACTS,act);press('#trades',trade);board();
+const TR_NOMI={officina:'Officina',barbiere:'Barbiere',ripetizioni:'Ripetizioni',toelettatura:'Toelettatura'};let scelto='';
+pick('#trades',TR_NOMI,k=>{trade=k;scelto=TR_NOMI[k];press('#trades',k);board();act('prenota')});pick('#acts',ACTS,act);press('#trades',trade);board();
 let begun=false;const start=new IntersectionObserver(e=>{if(e[0].isIntersecting&&!begun){begun=true;act('prenota')}},{threshold:.45});start.observe($('#chat'));
 const posters=new IntersectionObserver(e=>e.forEach(x=>x.target.classList.toggle('go',x.isIntersecting&&!still)),{threshold:.3});all('.poster').forEach(p=>posters.observe(p));
 
 // ---- pacchetti sui fili ----
-const parcel=([w,c,b,d])=>`<path d="M-17-9L15-12L18 9L-15 11Z" fill="${c}"><animateMotion dur="${d}s" begin="${b}s" repeatCount="indefinite" rotate="auto"><mpath href="#${w}"/></animateMotion></path>`;
+const parcel=([w,c,b,d])=>`<path d="M-17-9L15-12L18 9L-15 11Z" fill="${c}"><animateMotion dur="${d}s" begin="-${b}s" repeatCount="indefinite" rotate="auto"><mpath href="#${w}"/></animateMotion></path>`;
 if(!still)for(const [id,set] of [['#parcels','w1 w1 w3 w2 w4 w4'],['#parcelsTall','v1 v1 v2 v3 v4 v4']])$(id).innerHTML=set.split(' ').map((w,i)=>parcel([w,['#fff','#ffc83d','#ee4b2b','#fff','#ffc83d','#fff'][i],[0,1.6,.7,1.2,.4,2][i],[3.2,3.2,2.4,3,3,3][i]])).join('');
 
 // ---- finale: infilza il tuo ----
@@ -246,5 +277,24 @@ function draw(drop){const n=mine.length,g=Math.min(54,310/Math.max(n,1)),y=i=>36
  const x=e.querySelector('text');x.textContent=t;last.append(e);if(x.getComputedTextLength()>180){x.setAttribute('textLength',180);x.setAttribute('lengthAdjust','spacingAndGlyphs')}
  if(drop&&i===n-1&&!still)e.animate([{transform:'translateY(-420px) rotate(-12deg)'},{transform:'translateY(8px)',offset:.7},{transform:'translateY(-3px)',offset:.85},{transform:'none'}],{duration:760,easing:'cubic-bezier(.4,.05,.3,1)'})})}
 draw();$('#mine').onsubmit=e=>{e.preventDefault();const i=$('#what'),t=i.value.trim()||i.placeholder;i.value='';i.placeholder=['richiamare Piero','4 o 4 e mezza?','comprare le viti','sentire la Gianfranca'][mine.length%4];mine.push([t]);if(mine.length>9)mine.shift();draw(true)};
+
+// ---- il conto: solo i numeri di chi guarda, nessuna promessa su quanto si risparmia ----
+let mosso=false;const it=new Intl.NumberFormat('it-IT',{maximumFractionDigits:1});$('#mese').innerHTML='<i></i>'.repeat(22);
+function conta(){const n=+$('#rn').value,m=+$('#rm').value,h=n*m*22/60,g=h/8;$('#qn').textContent=n;$('#qm').textContent=m;$('#ore').textContent=h<1?'<1':Math.round(h);$('#oreu').innerHTML=(h<1.5?'ora':'ore')+'<br>al mese';
+ $('#frase').textContent=g<.95?'Meno di una giornata. Però sempre mentre stai facendo altro.':`Sono ${it.format(g)} giornate da otto ore, passate a scrivere «sì, alle 4 va bene».`;all('#mese i').forEach((e,i)=>e.style.setProperty('--q',clamp(g-i)*100+'%'))}
+for(const id of ['#rn','#rm'])$(id).oninput=()=>{mosso=true;conta()};conta();
+
+// ---- la demo passa dalla posta di chi scrive: qui non si salva e non si spedisce niente ----
+const POSTA='oakvx7@gmail.com',modulo=$('#chiedi');let lettera='';
+new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();if(scelto&&!modulo.lavoro.value)modulo.lavoro.value=scelto}}).observe(modulo);
+const TIPI={demo:{bottone:'Chiedi una demo',chi:'Che lavoro fai?',cosa:'Cosa ti fa perdere più tempo?',es:'Mi scrivono la sera e la mattina non ritrovo più i messaggi'},accordo:{bottone:'Chiedi un accordo',chi:'Che lavoro fate?',cosa:'Come vorreste usarlo?',es:'Due sedi e sei persone in agenda. Vorremmo partire dopo le ferie'}};
+function tipo(k){const t=TIPI[k],a=k==='accordo';modulo.tipo.value=k;$('#manda').textContent=t.bottone;$('#chi').textContent=t.chi;$('#cosa').textContent=t.cosa;modulo.tempo.placeholder=t.es;$('#ditta').hidden=!a;modulo.azienda.disabled=!a;modulo.azienda.required=a;$('#pronta').hidden=true}
+all('#chiedi [name=tipo]').forEach(i=>i.onchange=()=>tipo(i.value));tipo(modulo.tipo.value);
+const daLink=()=>{if(location.hash==='#accordo')tipo('accordo')};addEventListener('hashchange',daLink);daLink();all('a[href="#accordo"]').forEach(l=>l.addEventListener('click',()=>tipo('accordo')));
+modulo.onsubmit=e=>{e.preventDefault();const v=k=>modulo[k].value.trim(),nome=v('nome'),ditta=v('azienda'),lavoro=v('lavoro'),tempo=v('tempo'),a=v('tipo')==='accordo';
+ const oggetto=a?`Richiesta di accordo per synk: ${ditta}`:`Richiesta demo di synk: ${nome}`;
+ lettera=[a?`Ciao Gabriele, sono ${nome} di ${ditta}.`:`Ciao Gabriele, sono ${nome}.`,a?'Vorremmo usare synk in azienda e ti scrivo per un accordo.':'Mi piacerebbe vedere una demo di synk.','',`Che lavoro ${a?'facciamo':'faccio'}: ${lavoro}`,...(tempo?[`${a?'Come vorremmo usarlo':'Cosa mi fa perdere tempo'}: ${tempo}`]:[]),...(mosso?[`Ci scrivono circa ${$('#rn').value} persone al giorno, ${$('#rm').value} minuti l’una.`]:[]),'',nome].join('\r\n');
+ $('#pronta').hidden=false;$('#copia').textContent='Copia il messaggio';tell(a?'Accordo':'Demo','La mail è scritta. Manca solo il tuo invio.','bot',4200,'Posta');location.href=`mailto:${POSTA}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(lettera)}`};
+$('#copia').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(lettera)}catch{const t=Object.assign(document.createElement('textarea'),{value:lettera});modulo.append(t);t.select();document.execCommand('copy');t.remove()}b.textContent='Copiato'};
 }
 </script></body></html>

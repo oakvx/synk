@@ -325,7 +325,7 @@ Lo snapshot dei test è una fotografia, non un badge live.
 
 **Non open source.** Software proprietario con codice consultabile (source-available). La [licenza](LICENSE.md) consente gratuitamente solo uso privato e non commerciale di una persona fisica, con attivazione firmata e rilascio manuale. Uso in negozi, studi, aziende, per clienti, come servizio ospitato, rivendita o white-label richiede un accordo commerciale scritto. Il repository non è un'offerta vincolante e non pubblica un listino. Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
 
-Per valutare l'adozione: [richiesta informazioni](https://github.com/oakvx/synk/issues/new?template=richiesta-demo.yml). La richiesta è pubblica: non inserire contatti personali, dati di clienti o credenziali.
+Vuoi una demo o un accordo per la tua azienda? [Scrivimi dal sito](https://oakvx.github.io/synk/#demo) o a [oakvx7@gmail.com](mailto:oakvx7@gmail.com). Gli issue servono solo per i problemi: sono pubblici, quindi niente contatti, dati di clienti o credenziali.
 
 ## Documentazione
 
