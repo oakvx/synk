@@ -1,6 +1,6 @@
 # Sicurezza e dati riservati
 
-Repository da mantenere privato, soprattutto durante lo sviluppo e il pilota.
+Il repository è pubblico e consultabile: qui stanno solo codice e dati inventati.
 Non creare issue contenenti log con contatti clienti, numeri, messaggi, token,
 QR o dati di prenotazione. Tratta la chiave privata di firma delle licenze e
 le credenziali Google come materiale altamente sensibile.
@@ -46,7 +46,7 @@ non una modifica alle porte del wizard. Conservare backup cifrati separati.
 
 ## Integrità e responsabilità della distribuzione
 
-synk distribuito con sorgente modificabile non offre DRM inviolabile: chi modifica il codice può aggirare controlli locali. Per gestire una licenza commerciale mantenere il repository privato, custodire fuori dal repository la chiave di firma, distribuire immagini versionate e formalizzare il diritto d'uso. Il controllo del rollback dell'orologio è limitato all'esecuzione corrente e non garantisce revoca remota; i file clienti, le sessioni e i backup richiedono protezione e conservazione locale concordate.
+synk distribuito con sorgente modificabile non offre DRM inviolabile: chi modifica il codice può aggirare controlli locali. Per gestire una licenza commerciale custodire fuori dal repository la chiave di firma, distribuire immagini versionate e formalizzare il diritto d'uso. Il controllo del rollback dell'orologio è limitato all'esecuzione corrente e non garantisce revoca remota; i file clienti, le sessioni e i backup richiedono protezione e conservazione locale concordate.
 
 ## Licenza d’uso e attivazione
 

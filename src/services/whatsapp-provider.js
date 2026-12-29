@@ -43,7 +43,8 @@ export async function normalizeWhatsAppMessage(message, client, { lookupTimeoutM
     if (!match) return null;
     chatId = match.pn;
   }
-  return { id, from: chatId.toLowerCase(), body, fromMe: false, isGroupMsg: false };
+  const at = Number(message.timestamp) * 1000;
+  return { id, from: chatId.toLowerCase(), body, fromMe: false, isGroupMsg: false, ...(at > 0 ? { at } : {}) };
 }
 
 /** Factories/encoder are injectable for offline contract tests, not runtime bypass flags. */
@@ -221,6 +222,18 @@ export function createWhatsAppClient({ env = process.env, status = {}, logger = 
         // submission. Never automatically replay an ambiguous send.
         throw providerError('WHATSAPP_SEND_UNCONFIRMED', 'unknown');
       }
+    },
+    /** Messaggi non letti scritti dopo `since`, passati come se arrivassero adesso e in ordine. */
+    async replayUnread({ since, perChat = 20 }) {
+      if (!canReceive()) return 0;
+      const missed = [];
+      for (const chat of await native.getChats()) {
+        if (chat.isGroup || !(chat.unreadCount > 0) || Number(chat.timestamp) * 1000 < since) continue;
+        const messages = await chat.fetchMessages({ limit: Math.min(chat.unreadCount, perChat) });
+        missed.push(...messages.filter(message => !message.fromMe && Number(message.timestamp) * 1000 >= since));
+      }
+      missed.sort((a, b) => a.timestamp - b.timestamp).slice(-maxPendingMessages).forEach(listeners.message);
+      return missed.length;
     },
     async getState() {
       if (!initialized || !readySeen || destroyed || terminalError || draining) return null;

@@ -35,5 +35,6 @@ if (!synk_logged_in()) {
 require_once __DIR__ . '/dashboard/api/bootstrap.php';
 require_once __DIR__ . '/dashboard/api/queries.php';
 require_once __DIR__ . '/dashboard/api/mutations.php';
+require_once __DIR__ . '/dashboard/api/clients.php';
 require_once __DIR__ . '/dashboard/api/calendar-outbox.php';
 require_once __DIR__ . '/dashboard/api/router.php';

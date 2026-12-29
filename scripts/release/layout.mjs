@@ -10,8 +10,9 @@ export const releaseFiles = [
 ];
 export const requiredFiles = [
   ...releaseFiles,'deploy/backup-loop.sh','src/index.js','src/licensing/license-verifier.js','scripts/db/schema.sql','scripts/deploy/bootstrap.mjs',
-  'dashboard.php','bridge.php','dashboard/view.html','dashboard/assets/app.js','dashboard/assets/onboarding.js','dashboard/assets/app.css',
-  ...['bootstrap','datetime','queries','mutations','router','calendar-outbox'].map(name=>'dashboard/api/'+name+'.php'),
+  'dashboard.php','bridge.php','dashboard/view.html','assets/onest.woff2','assets/logo.svg','assets/synk.svg','assets/simbolo-su-nero.svg',
+  ...['theme','app','island','agenda','booking','messages','clients','waitlist','business','onboarding','settings','live'].map(name=>'dashboard/assets/'+name+'.js'),'dashboard/assets/app.css',
+  ...['bootstrap','datetime','queries','clients','mutations','router','calendar-outbox'].map(name=>'dashboard/api/'+name+'.php'),
   ...['apache.conf','session.php','license-guard.php'].map(name=>'deploy/'+name),
   ...['common','installa','configurazione','credenziali','ambiente','preflight','diagnostica','avvio','accesso','avvio-automatico','supporto','menu','aggiorna','ripristina','riattiva-calendar','attiva-ai','esporta-backup'].map(name=>'strumenti/'+name+'.ps1'),
 ];

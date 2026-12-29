@@ -93,7 +93,7 @@ async function startEditDate(client, chatId) {
 function _editDuration(booking) {
   if (!booking) return 30;
 
-  // Piu' trattamenti insieme: vale il blocco intero gia' prenotato.
+  // Piu' servizi insieme: vale il blocco intero gia' prenotato.
   if (Number(booking.serviceCount) > 1 && Number(booking.durationMin) > 0) return Number(booking.durationMin);
 
   const svc = booking.service || booking.serviceName;
@@ -559,7 +559,7 @@ function _fmtBookingLine(booking) {
   const hh = ok ? String(when.getHours()).padStart(2, "0") : "--";
   const mi = ok ? String(when.getMinutes()).padStart(2, "0") : "--";
 
-  const service = booking.serviceLabel || booking.service || booking.serviceName || "Trattamento";
+  const service = booking.serviceLabel || booking.service || booking.serviceName || "Servizio";
   const pro = booking.professionalName || proNameByEmail(booking.professionalEmail) || "";
   const proTxt = pro ? ` con ${pro}` : "";
 
@@ -626,7 +626,7 @@ async function startEditChooseBooking(
   return reply(
     client,
     chatId,
-    `Quale appuntamento vuoi ${nextStep === 'edit_cancel_confirm' ? 'disdire' : 'modificare'}?\n\n${list}\n\nRispondi con il numero, il trattamento o la data.`
+    `Quale appuntamento vuoi ${nextStep === 'edit_cancel_confirm' ? 'disdire' : 'modificare'}?\n\n${list}\n\nRispondi con il numero, il servizio o la data.`
   );
 }
 

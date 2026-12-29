@@ -126,7 +126,7 @@ async function postReplyHook(client, chatId, sentText, opts = {}) {
     const confusion = Number(st.context.sameStepCount || 0) || 0;
     if (confusion < 2) return;
 
-    const HINT = 'Se ti sei perso scrivi *annulla* per ricominciare, oppure *persona* per parlare con il salone.';
+    const HINT = 'Se ti sei perso scrivi *annulla* per ricominciare, oppure *persona* per parlare con noi.';
 
     // evita loop: se il messaggio appena inviato contiene già il suggerimento, non reinviare
     if (String(sentText || "").includes("*persona*")) return;

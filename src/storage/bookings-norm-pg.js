@@ -54,14 +54,13 @@ function inferEndISO(obj, startISO) {
 }
 function normalizeStatus(v) {
   const s = String(v || "").trim().toLowerCase();
-  if (!s) return "attesa";
+  if (!s) return "pending";
   if (s === "confirmed" || s === "confermato") return "confirmed";
   if (s === "completed" || s === "completato" || s === "done") return "completato";
   if (s === "cancelled" || s === "canceled" || s === "annullato") return "annullato";
-  if (s === "attesa" || s === "pending") return "attesa";
   if (s === "no_show" || s === "no-show") return "no_show";
-  // fallback: non bloccare (ma lo normalizziamo a 'attesa' per coerenza)
-  return "attesa";
+  // "pending" e tutto cio' che non si riconosce: il posto e' tenuto, ma qualcuno deve confermare
+  return "pending";
 }
 
 export async function initBookingsNormDbPg() {
@@ -522,7 +521,7 @@ export async function patchBookingNormPg({ appointmentId = null, eventId = null 
     const startISO = toISO(patch.startTime);
     const newMinutes = Number(patch.durationMin) || 0;
     if (startISO || newMinutes > 0) {
-      // Con piu' trattamenti la durata totale non si ricalcola da uno solo.
+      // Con piu' servizi la durata totale non si ricalcola da uno solo.
       const keep = Date.parse(row.end_time) - Date.parse(row.start_time);
       const length = row.services > 1 || newMinutes <= 0 ? keep : newMinutes * 60_000;
       const start = startISO || new Date(row.start_time).toISOString();
@@ -669,7 +668,7 @@ export async function listBookingsNormPg({ appointmentId = null } = {}) {
       service: r.service_name || null,
       serviceLabel: r.service_label || r.service_name || null,
       serviceCount,
-      // Con piu' trattamenti conta il blocco intero, non il primo della lista.
+      // Con piu' servizi conta il blocco intero, non il primo della lista.
       durationMin: (serviceCount > 1 ? totalMinutes : Number(r.duration_min)) || null,
 
       startTime: startISO,
@@ -677,7 +676,7 @@ export async function listBookingsNormPg({ appointmentId = null } = {}) {
       startMs: Number.isFinite(startMs) ? startMs : undefined,
       endMs: Number.isFinite(endMs) ? endMs : undefined,
 
-      status: r.status || "attesa",
+      status: r.status || "pending",
       confirmAsked: Boolean(r.confirm_asked_at),
       confirmAskedAt: r.confirm_asked_at ? new Date(r.confirm_asked_at).toISOString() : null,
       reviewAsked: Boolean(r.review_asked_at),

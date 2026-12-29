@@ -19,7 +19,7 @@ import { createModule as createDomain13 } from './modules/conversation/handle-nu
  * This module contains the existing stateful booking flow and remains intentionally
  * compatible with the WhatsApp and IVR entry points. New pure helpers and message
  * templates belong in ./util/ instead of extending this file.
- * See docs/SOURCE_ARCHITECTURE.md for the module map and migration constraints.
+ * Mappa dei moduli: README, sezione Codice.
  */
 import * as fsSync from "fs";
 import path from "path";
@@ -1529,7 +1529,7 @@ function getDurForPro(...args) {
   return __modules["catalog/services"].getDurForPro(...args);
 }
 
-// ==== LISTINO: raggruppa trattamenti per "tipo" usando Levenshtein (typo-safe) ====
+// ==== LISTINO: raggruppa servizi per "tipo" usando Levenshtein (typo-safe) ====
 // Nota: la "chiave" di gruppo viene stimata da token del nome (es: ricostruzione, refill, pedicure, semipermanente...).
 // Levenshtein serve per unire refusi tipo refill/reffil/refil.
 const __SVC_GROUP_STOPWORDS = new Set([
@@ -2263,6 +2263,7 @@ export function startReviewFollowupsLoop(...args) {
 
 // === Exports extra per IVR Twilio (DTMF + Speech) ===
 export {
+  appendUserMessage,
   // gcal wrappers
   cancelEventSafe,
   isSlotFreeOnCalendar,

@@ -1,4 +1,4 @@
-SYNK 1.2.0 RC6 - PRIMO AVVIO (SOLO COLLAUDO)
+SYNK 1.3.0 RC1 - PRIMO AVVIO (SOLO COLLAUDO)
 ===============================================
 
 Questa release candidate e' destinata a test tecnici. NON e' una versione
@@ -18,7 +18,7 @@ PREREQUISITI
       license.txt
       license-public.pem
       google-service-account.json
-  - HWID associato alla licenza, ID del calendario del salone e calendari
+  - HWID associato alla licenza, ID del calendario principale e calendari
     condivisi con il service account.
   - Un account e un calendario DI PROVA, non quelli dei clienti.
 
@@ -34,11 +34,11 @@ PRIMA INSTALLAZIONE
        strumenti\
        LEGGIMI.txt
   4. Avvia INSTALLA_SYNK.bat e premi Invio (Installa/riprendi).
-  5. Configura salone, operatrici, servizi e orari; indica il PERCORSO dei
+  5. Configura attivita, persone, servizi e orari; indica il PERCORSO dei
      tre file privati. Non incollarne il contenuto nella chat o nei log.
   6. Completa il wizard. Accedi alla dashboard locale:
        http://127.0.0.1:8080/
-  7. Segui i sei controlli "Primi passi" in Centro operativo. Associa il
+  7. Segui i sei controlli "Primi passi" in Impostazioni. Associa il
      QR WhatsApp di prova e verifica Calendar con eventi fittizi.
   8. Esegui COLLAUDO.md prima di qualsiasi uso operativo.
 

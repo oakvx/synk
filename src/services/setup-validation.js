@@ -14,7 +14,7 @@ export function validateSalonConfig(config) {
   const issues = [];
   const add = (field, message) => issues.push({field, message});
   if (!record(config)) return [{field:'config', message:'La configurazione deve essere un oggetto JSON.'}];
-  if (config.salonName !== undefined && !text(config.salonName, 80)) add('salonName', 'Inserisci un nome del salone tra 1 e 80 caratteri.');
+  if (config.salonName !== undefined && !text(config.salonName, 80)) add('salonName', 'Inserisci un nome dell\'attività tra 1 e 80 caratteri.');
   const professionals = record(config.professionals) ? Object.entries(config.professionals) : [];
   if (professionals.length < 1 || professionals.length > 100) add('professionals', 'Configura da 1 a 100 persone del team.');
   const seenEmails = new Set();
@@ -26,15 +26,15 @@ export function validateSalonConfig(config) {
     if (!record(person) || !text(person.name)) add(field + '.name', 'Inserisci il nome della persona, massimo 120 caratteri.');
   });
   const services = record(config.services) ? Object.entries(config.services) : [];
-  if (services.length < 1 || services.length > 500) add('services', 'Configura da 1 a 500 trattamenti.');
+  if (services.length < 1 || services.length > 500) add('services', 'Configura da 1 a 500 servizi.');
   const seenServices = new Set();
   services.forEach(([name, service], index) => {
     const field = `services[${index + 1}]`;
     const normalized = name.trim().toLocaleLowerCase('it');
-    if (!text(name) || name !== name.trim() || reserved(name)) add(field, 'Il nome del trattamento deve essere valido, senza spazi esterni, massimo 120 caratteri.');
-    if (seenServices.has(normalized)) add(field, 'I nomi dei trattamenti non possono essere duplicati.');
+    if (!text(name) || name !== name.trim() || reserved(name)) add(field, 'Il nome del servizio deve essere valido, senza spazi esterni, massimo 120 caratteri.');
+    if (seenServices.has(normalized)) add(field, 'I nomi dei servizi non possono essere duplicati.');
     seenServices.add(normalized);
-    if (!record(service)) { add(field, 'Il trattamento deve essere un oggetto.'); return; }
+    if (!record(service)) { add(field, 'Il servizio deve essere un oggetto.'); return; }
     if (!duration(service.durationMin ?? service.duration)) add(field + '.durationMin', 'La durata deve essere un intero tra 1 e 960 minuti.');
     if (!money(service.price) || !money(service.materialsCost)) add(field + '.price', 'Prezzi e costi devono essere numeri non negativi entro 9999999.');
     const assigned = service.professionals;
@@ -74,6 +74,6 @@ export function validateSalonConfig(config) {
 
 export function assertSalonConfig(config) {
   const issues = validateSalonConfig(config);
-  if (issues.length) throw new Error('Configurazione salone: ' + issues.map(issue => issue.field + ': ' + issue.message).join(' '));
+  if (issues.length) throw new Error('Configurazione: ' + issues.map(issue => issue.field + ': ' + issue.message).join(' '));
   return config;
 }

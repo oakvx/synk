@@ -1,13 +1,13 @@
 {
   "professionals": {
-    "operatrice@example.com": { "name": "Operatrice dimostrativa" }
+    "persona@example.com": { "name": "Persona dimostrativa" }
   },
   "services": {
     "Manicure": {
       "durationMin": 30,
       "price": 25,
-      "professionals": ["operatrice@example.com"],
-      "professionalDurations": { "operatrice@example.com": 30 },
+      "professionals": ["persona@example.com"],
+      "professionalDurations": { "persona@example.com": 30 },
       "synonyms": ["manicure classica"]
     }
   },

@@ -1,18 +1,19 @@
 /**
- * Prenotazione WhatsApp di piu' trattamenti nello stesso appuntamento ("taglio e piega").
+ * Prenotazione WhatsApp di piu' servizi nello stesso appuntamento ("taglio e piega").
  * Un solo blocco in agenda con la stessa persona. Gli orari proposti e l'ultimo controllo
  * passano dalle stesse verifiche della prenotazione singola: apertura, abilitazioni,
  * PostgreSQL e Google Calendar. Appuntamento ed evento Google sono nella stessa transazione.
  */
 import { DateTime } from 'luxon';
 import { enqueueCalendarJob } from './calendar-outbox.js';
-import { callUs, salonProfile } from './salon-profile.js';
+import { callUs } from './salon-profile.js';
+import { bookedMessage, needsApproval } from './appointment-notices.js';
 import { findDateMismatch, parseUnifiedDate } from '../core/util/date-parser.js';
 import { parseHHMM, parseTimeSmart } from '../core/util/date-time.js';
 import { buildAvailabilityCompactMessage, filterSlotsByDaypart } from '../core/util/availability-format.js';
 import { detectAppointmentIntent, wantsHuman } from '../core/util/customer-intents.js';
 
-const ENTRY = /^(?:\/multi|prenotazione multipla|pi[uù] trattamenti)$/i;
+const ENTRY = /^(?:\/multi|prenotazione multipla|pi[uù] (?:servizi|trattamenti))$/i;
 const JOINED = /(?: e | ed |,|\+|&| con | più | piu | anche )/i;
 const PRICE_QUESTION = /\b(?:quanto|prezz\w*|cost\w*|listino|dura(?:no|ta)?)\b/i;
 function folded(s){return String(s||'').toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
@@ -42,7 +43,7 @@ async function mentionedBundle(db,text){
    const results=await db.query(`SELECT s.service_name,y.synonym FROM public.services s
      LEFT JOIN public.service_synonyms y USING(service_id) WHERE s.is_active=true ORDER BY s.service_name LIMIT 1000`);
    const names=[...new Set(results.rows.map(r=>r.service_name))];
-   // Un sinonimo usato da due trattamenti non dice quale si vuole: non si indovina.
+   // Un sinonimo usato da due servizi non dice quale si vuole: non si indovina.
    const synonyms=new Map(),shared=new Set();
    for(const r of results.rows){
      const key=folded(r.synonym);
@@ -56,7 +57,7 @@ async function mentionedBundle(db,text){
 }
 const YES = /^\s*(?:s[iì]+|ok(?:ay)?|va\s*bene|confermo|conferma|certo|perfetto|esatto)(?![\p{L}])/iu;
 const STOP = /^\s*(?:annulla|stop|esci|basta|niente|lascia\s+(?:stare|perdere))\b/i;
-const MAX_AGE = 20*60*1000;
+const MAX_AGE = 12*60*60*1000; // si risponde anche dopo ore
 const MAX_DAYS = 120;
 const truthy = v => v === true || v === 't' || v === '1' || v === 1;
 const label = x => String(x||'').trim();
@@ -165,8 +166,8 @@ export async function commitMultiBooking(db,{chatId,clientName,professional,inte
     if(Number(permissions.rows[0]?.allowed)!==interval.parts.length)throw new TypeError('service_authorization_changed');
     const appt=await client.query(`INSERT INTO public.appointments
       (client_id,professional_id,service_id,start_time,end_time,status)
-      VALUES($1,$2,$3,$4,$5,'confirmed') RETURNING appointment_id`,
-      [clientId,professional.id,interval.parts[0].id,interval.start,interval.end]);
+      VALUES($1,$2,$3,$4,$5,$6) RETURNING appointment_id`,
+      [clientId,professional.id,interval.parts[0].id,interval.start,interval.end,needsApproval()?'pending':'confirmed']);
     const id=Number(appt.rows[0].appointment_id);
     for(let i=0;i<interval.parts.length;i++){
       const part=interval.parts[i];
@@ -293,9 +294,7 @@ export function createMultiBookingConversation({db,send,calendarClient,core,now=
     catch(error){if(error?.code==='23P01')return taken();throw error;}
     clear(chatId);
     await core.refreshBookingsCache().catch(()=>{});
-    const {address,notice}=salonProfile();
-    await send(chatId,['Prenotazione confermata.',`*${capital(date.setLocale('it').toFormat('cccc d LLLL'))} alle ${state.chosen.time} - ${names(state)} con ${professional.full_name}*`,
-      ...(address?[`Ci trovi in ${address}.`]:[]),...(notice?['',notice]:[]),'','Per spostarla o disdirla scrivimi quando vuoi.'].join('\n'));
+    await send(chatId,bookedMessage(`${capital(date.setLocale('it').toFormat('cccc d LLLL'))} alle ${state.chosen.time} - ${names(state)} con ${professional.full_name}`));
     return true;
   }
 
@@ -309,7 +308,7 @@ export function createMultiBookingConversation({db,send,calendarClient,core,now=
       if(!['collect','start','choose_service'].includes(step))return false;
       if(ENTRY.test(text)){
         sessions.set(chatId,{step:'services',updatedAt:now()});
-        await send(chatId,'Quali trattamenti vuoi fare insieme? Scrivili separati da una virgola.');
+        await send(chatId,'Quali servizi vuoi fare insieme? Scrivili separati da una virgola.');
         return true;
       }
       if(detectAppointmentIntent(text))return false;
@@ -321,7 +320,7 @@ export function createMultiBookingConversation({db,send,calendarClient,core,now=
     if(state.step==='saving')return true;
     if(state.step==='services'){
       const chosen=await mentionedBundle(db,`${text},`);
-      if(chosen.length<2){await send(chatId,'Mi servono almeno due trattamenti del listino, per esempio "taglio, piega". Se ne vuoi uno solo scrivi *annulla* e poi *prenota*.');return true;}
+      if(chosen.length<2){await send(chatId,'Mi servono almeno due servizi del listino, per esempio "taglio, piega". Se ne vuoi uno solo scrivi *annulla* e poi *prenota*.');return true;}
       return begin(chatId,chosen.slice(0,6),text);
     }
     if(state.step==='name'){

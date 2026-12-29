@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Offline checks for the README asset bundle; no third-party packages required."""
+"""Controlli senza rete su documenti, immagini e licenza. Nessun pacchetto da installare."""
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import re
 import json
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[2]
-DOCUMENTS = [ROOT / 'README.md', ROOT / 'docs/OPEN_SOURCE_READINESS.md', ROOT / 'docs/readme/README.md', ROOT / 'docs/WHATSAPP_MIGRATION.md', ROOT / 'deploy/PRIMI_PASSI.md', ROOT / 'docs/PLUG_AND_PLAY.md', ROOT / 'docs/README.md', ROOT / 'docs/history/README.md', ROOT / 'docs/history/REPORT_RICOSTRUZIONE_RC6.md']
-ASSETS = ROOT / 'docs/assets'
+ROOT = Path(__file__).resolve().parents[1]
+DOCUMENTS = [ROOT / 'README.md', ROOT / 'docs/OPEN_SOURCE_READINESS.md', ROOT / 'docs/brand/README.md', ROOT / 'docs/WHATSAPP_MIGRATION.md', ROOT / 'deploy/PRIMI_PASSI.md', ROOT / 'docs/PLUG_AND_PLAY.md', ROOT / 'docs/README.md', ROOT / 'docs/history/README.md', ROOT / 'docs/history/REPORT_RICOSTRUZIONE_RC6.md']
+ASSETS = ROOT / 'assets'
+IMAGES = ROOT / 'docs/assets'
 checks = 0
 
 
@@ -42,20 +43,15 @@ for document in DOCUMENTS:
             check(unquote(parts.fragment) in headings(target.read_text(encoding='utf-8')), f'Missing heading: {reference}')
 
 svgs = sorted(ASSETS.glob('*.svg'))
-previews = sorted(ASSETS.glob('*.webp'))
-expected_brand = {
-    'synkris-hero.svg', 'synkris-benefits.svg', 'synkris-journey.svg',
-    'synkris-architecture.svg', 'synkris-stack.svg', 'synkris-booking-flow.svg'
-}
-available_svgs = {asset.name for asset in svgs}
-check(expected_brand.issubset(available_svgs), 'Missing SYNKRIS visual identity SVG assets')
-check(len(previews) == 3, 'Expected 3 rendered frontend previews')
+expected = {'logo.svg', 'icona.svg', 'simbolo.svg', 'simbolo-su-nero.svg', 'synk.svg', 'synk-su-bianco.svg', 'synk-su-nero.svg'}
+check({asset.name for asset in svgs} == expected, 'assets/: rigenera il marchio con node docs/brand/build.mjs')
+previews = sorted(IMAGES.glob('*.webp'))
+check({asset.name for asset in IMAGES.iterdir()} == {'copertina.png', 'anteprima-social.png', 'marchio.png', 'agenda.webp', 'agenda-scura.webp', 'messaggi.webp', 'telefono.webp'}, 'docs/assets: rigenera con --images')
 for asset in svgs:
     content = asset.read_text(encoding='utf-8')
     tree = ET.fromstring(content)
-    ns = {'svg': 'http://www.w3.org/2000/svg'}
     check(tree.tag == '{http://www.w3.org/2000/svg}svg', f'Not SVG: {asset.name}')
-    check(tree.find('svg:title', ns) is not None and tree.find('svg:desc', ns) is not None, f'Missing accessible title/description: {asset.name}')
+    check(tree.attrib.get('role') == 'img' and tree.attrib.get('aria-label') == 'synk', f'Missing accessible name: {asset.name}')
     check('viewBox' in tree.attrib, f'Missing viewBox: {asset.name}')
     check(not re.search(r'<(?:script|foreignObject)\b|\son[a-z]+\s*=', content, re.I), f'Active content: {asset.name}')
     check(not re.search(r'(?:href|src)\s*=|@import|url\((?!#)', content, re.I), f'External/embedded resource: {asset.name}')
@@ -88,4 +84,4 @@ check(package['dependencies'].get('qrcode') == '1.5.4', 'Explicit QR encoder/ver
 check(not any('@open-wa/' in name for name in lock['packages']), 'OpenWA remains in the install graph')
 check('whatsapp-web.js@1.34.7' in readme and 'WHATSAPP_MIGRATION.md' in readme, 'Current provider and migration documentation must be explicit')
 check('WhatsApp non è stato convalidato su una sessione reale' in readme or 'collaudo WhatsApp reale resta da fare' in readme, 'Do not claim live provider acceptance')
-print(f'PASS: {checks} documentation checks; {len(svgs)} self-contained SVGs, 3 WebP previews, local links and README anchors verified.')
+print(f'PASS: {checks} documentation checks; {len(svgs)} self-contained SVGs, {len(previews)} WebP previews, local links and README anchors verified.')

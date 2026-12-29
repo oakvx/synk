@@ -2,7 +2,7 @@
 import { simpleNorm } from "./text-utils.js";
 import { dlDist, isTypoClose, typoMaxDist } from "./fuzzy-matching.js";
 
-// parole che NON devono influenzare il match del trattamento
+// parole che NON devono influenzare il match del servizio
 const __SVC_STOP = new Set([
   "alle", "ore", "il", "lo", "la", "i", "gli", "le", "un", "una", "uno", "di", "del", "della", "da", "con", "per", "a", "in", "su", "nel", "nella",
   "ciao", "salve", "buongiorno", "buonasera", "come", "stai", "grazie", "piacere",

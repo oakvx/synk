@@ -1,29 +1,41 @@
-<div align="center">
+<p align="center"><img src="docs/assets/copertina.png" width="100%" alt="synk. Ti scrivono su WhatsApp, synk se l'è già segnato."></p>
 
-# SYNKRIS · synk
+# synk
 
-**Sistema on-premise per saloni su appuntamento: prenotazioni, WhatsApp e Google Calendar con consistenza esplicita.**
+**«L'altro giorno m'ha scritto la Gianfranca e non me lo son mica scritto.»**
 
-<img alt="Release" src="https://img.shields.io/badge/release-1.2.0--rc.6-C12CAC?style=flat-square&labelColor=170C29">
-<img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-7540B8?style=flat-square&labelColor=170C29">
-<img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-7540B8?style=flat-square&labelColor=170C29">
-<img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-7540B8?style=flat-square&labelColor=170C29">
+Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su foglietti. synk risponde al cliente, trova un orario davvero libero, lo mette in agenda e su Google Calendar. Va bene per un'officina, un barbiere, uno studio, chi dà ripetizioni: servizi, persone e orari li decidi tu. Gira su un computer dell'attività, i dati restano lì.
+
+<img alt="Release" src="https://img.shields.io/badge/release-1.3.0--rc.1-ee4b2b?style=flat-square&labelColor=000">
+<img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-0b5c4b?style=flat-square&labelColor=000">
+<img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-0b5c4b?style=flat-square&labelColor=000">
+<img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-0b5c4b?style=flat-square&labelColor=000">
 <a href="https://github.com/oakvx/synkris/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/oakvx/synkris/actions/workflows/ci.yml/badge.svg?branch=master"></a>
-<a href="https://github.com/oakvx/synkris/actions/workflows/prerelease.yml"><img alt="Prerelease" src="https://img.shields.io/github/actions/workflow/status/oakvx/synkris/prerelease.yml?branch=master&style=flat-square&label=prerelease"></a>
-<a href="https://github.com/oakvx/synkris/commits/master/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/oakvx/synkris/master?style=flat-square&color=7540B8&labelColor=170C29"></a>
-<a href="https://github.com/oakvx/synkris/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/oakvx/synkris?style=flat-square&color=C12CAC&labelColor=170C29"></a>
-<a href="https://github.com/oakvx/synkris/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/synkris?style=flat-square&color=7540B8&labelColor=170C29"></a>
-<a href="https://github.com/oakvx/synkris/forks"><img alt="Forks" src="https://img.shields.io/github/forks/oakvx/synkris?style=flat-square&color=C12CAC&labelColor=170C29"></a>
-<img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-C12CAC?style=flat-square&labelColor=170C29">
-<img alt="License: proprietary, source-available" src="https://img.shields.io/badge/license-proprietary%20(source--available)-64748B?style=flat-square&labelColor=170C29">
-
-</div>
+<a href="https://github.com/oakvx/synkris/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/synkris?style=flat-square&color=ffc83d&labelColor=000"></a>
+<img alt="License: proprietary, source-available" src="https://img.shields.io/badge/license-proprietary%20(source--available)-555?style=flat-square&labelColor=000">
 
 > [!WARNING]
 > **Release candidate di collaudo, proprietaria (source-available).** Non usare con appuntamenti o dati di clienti reali prima di aver chiuso i rilievi di sicurezza aperti e la [checklist di collaudo](COLLAUDO.md). L'adapter WhatsApp non è stato convalidato su una sessione reale.
 
+## Come funziona
+
+<p align="center"><a href="docs/assets/agenda.webp"><img src="docs/assets/agenda.webp" width="100%" alt="Agenda del giorno: una colonna per persona, l'isola in alto mostra il messaggio appena arrivato e a sinistra lo spillone dei lavori finiti."></a></p>
+
+- **L'isola in alto** è il menu. Quando qualcuno scrive si allarga, mostra la conversazione e poi il foglietto vola al suo posto in agenda.
+- **I foglietti:** bianco è confermato, giallo aspetta un tuo sì, rosso è appena arrivato.
+- **Lo spillone** si riempie con i lavori finiti.
+- **Il bot** capisce «sabato mattina», «alle 4», «taglio e piega», «devo spostare», «avete posto oggi?». Se chiedono di una persona si ferma e ti avvisa.
+- **Decidi tu:** puoi far passare da te ogni prenotazione, e quando sposti o disdici synk può avvisare il cliente.
+
+| Conversazioni | Versione scura |
+| --- | --- |
+| <img src="docs/assets/messaggi.webp" alt="Pagina dei messaggi con una prenotazione completa"> | <img src="docs/assets/agenda-scura.webp" alt="Agenda con i colori scuri"> |
+
+Le schermate sono la dashboard vera con fixture sintetiche: non certificano un collegamento WhatsApp o Google Calendar funzionante. Marchio e immagini: [docs/brand](docs/brand/README.md).
+
 ## Indice
 
+- [Come funziona](#come-funziona)
 - [Panoramica](#panoramica)
 - [Architettura](#architettura)
 - [Servizi (Docker Compose)](#servizi-docker-compose)
@@ -41,18 +53,32 @@
 
 ## Panoramica
 
-synk gestisce agenda, anagrafiche, servizi, operatrici e conversazioni WhatsApp di un salone. L'installazione è **locale** (un PC con Docker Desktop / WSL2): i dati applicativi risiedono in un PostgreSQL locale. Google Calendar e WhatsApp restano provider esterni. **Locale non significa offline.**
+synk gestisce agenda, anagrafiche, servizi, squadra e conversazioni WhatsApp. L'installazione è **locale** (un PC con Docker Desktop / WSL2): i dati applicativi risiedono in un PostgreSQL locale. Google Calendar e WhatsApp restano provider esterni. **Locale non significa offline.**
 
 Principi di progetto:
 
 - Uno slot non è mai presunto libero se Calendar non risponde in modo affidabile.
 - La scrittura transazionale su PostgreSQL è separata dall'effetto asincrono su Google Calendar. Un'operazione **in coda** non è una conferma di sincronizzazione.
-- Ogni stato incerto è visibile in dashboard (`pending`, `attention`, `needs_attention`) e delegabile a un operatore.
+- Ogni stato incerto è visibile in dashboard (`pending`, `attention`, `needs_attention`) e delegabile a una persona.
+- WhatsApp scollegato non ferma l'agenda: dashboard e Google Calendar continuano, la riconnessione è automatica.
 - L'AI locale (Ollama) è opzionale, disattivata di default, e non riceve le note cliente.
 
 ## Architettura
 
-<img src="docs/assets/synkris-architecture.svg" width="100%" alt="Architettura locale: browser, dashboard PHP, bot Node.js, PostgreSQL, Ollama opzionale; Google e WhatsApp come servizi esterni.">
+```mermaid
+flowchart LR
+    cliente([Cliente]) <--> wa[WhatsApp]
+    subgraph pc [Computer dell'attività, solo 127.0.0.1]
+        browser[Browser] --> php[Dashboard PHP]
+        php -->|token interno| bot[Bot Node.js]
+        php --> db[(PostgreSQL)]
+        bot --> db
+        bot -.->|facoltativo| ai[Ollama]
+        db --> copie[Copie giornaliere]
+    end
+    wa <--> bot
+    bot <--> google[Google Calendar]
+```
 
 | Livello | Tecnologia |
 | --- | --- |
@@ -61,7 +87,7 @@ Principi di progetto:
 | Persistenza | PostgreSQL 16; vincoli, transazioni, outbox, saga |
 | Agenda | Google Calendar API (`googleapis`), service account, sync token incrementale |
 | Messaggistica | `whatsapp-web.js@1.34.7` (WhatsApp Web, Chromium headless) |
-| Orari e ricorrenze | `luxon`, `rrule` |
+| Date e fusi orari | `luxon` |
 | Notifiche operative | `nodemailer` (SMTP opzionale, solo codici di stato) |
 | AI | Ollama 0.12.8, profilo Compose `ai` |
 
@@ -150,16 +176,19 @@ stateDiagram-v2
 
 `runCalendarSync` usa sync token incrementali (`calendar_sync_cursors`), registra i conflitti (`calendar_sync_conflicts`) e traccia solo metadati (`calendar_sync_audit`). Un ripristino da backup sospende i worker (`isCalendarPaused`) fino alla riconciliazione tecnica (`RIATTIVA_CALENDAR_TECNICO.bat`).
 
-<img src="docs/assets/synkris-booking-flow.svg" width="100%" alt="Schema tecnico di prenotazione: controlli, transazione locale, outbox e sincronizzazione Calendar.">
 
 ## Messaggistica WhatsApp
 
 - **Deduplicazione durevole.** `whatsapp_message_inbox` conserva solo l'hash SHA-256 dell'id del messaggio (`processing` → `completed`, con lease); pulizia giornaliera dei completati.
 - **Dispatcher con backpressure.** Coda limitata; i messaggi rifiutati per `queue_full` o `at_capacity` sono contati e loggati.
 - **Readiness.** Gli handler sono registrati prima di `initialize()`, ma i messaggi sono accettati solo dopo l'evento nativo `ready` e il ricontrollo della licenza.
-- **Handoff.** Con la chat in pausa **tutte** le risposte automatiche sono soppresse, compreso `reset`.
+- **Tutto si legge.** Ogni messaggio in arrivo è registrato prima di qualsiasi risposta, anche quando il bot tace.
+- **Computer spento.** Alla riaccensione si riprendono i messaggi non letti delle ultime 48 ore, mai al primo collegamento.
+- **Handoff.** «Vorrei parlare con una persona» mette la chat in pausa e la porta in cima. Con la chat in pausa **tutte** le risposte automatiche sono soppresse, compreso `reset`.
 - **Comandi dell'utente.** `privacy`/`informativa`; `cancella dati`/`elimina dati`/`delete my data` (cancella la cronologia locale della chat, non gli eventi Calendar né i dati presso WhatsApp); `annulla`/`reset`/`stop`/`ricomincia`.
-- **Prenotazione multipla via chat.** Dietro il flag `MULTI_BOOKING_WHATSAPP_ENABLED=1`.
+- **Più servizi insieme.** «Taglio e piega» è un solo appuntamento con una sola persona. Si spegne con `MULTI_BOOKING_WHATSAPP_ENABLED=0`.
+- **Approvazione.** Con `BOOKING_APPROVAL=1`, o da Impostazioni, la prenotazione tiene il posto ma resta `pending` finché qualcuno risponde dalla dashboard. Il cliente riceve l'esito.
+- **Avvisi dalla dashboard.** Accettata, rifiutata, spostata, disdetta: il testo lo compone il bot dai dati salvati, e parte solo se l'appuntamento è davvero in quello stato.
 - **Ritenzione.** Messaggi cancellati dopo `CHAT_RETENTION_DAYS` (default 90, intervallo 7–730).
 
 ## Scheduler e worker
@@ -168,20 +197,19 @@ Tutti i cicli sono in `src/index.js`. I cicli di recupero e sync Calendar hanno 
 
 | Ciclo | Periodo |
 | --- | --- |
-| Healthcheck PostgreSQL | 30 s |
+| Drain outbox Calendar | 15 s |
 | Stato WhatsApp | 15 s |
-| Refresh cache prenotazioni | 60 s |
-| Ricarica configurazione e servizi | 90 s |
-| Drain outbox Calendar | 60 s |
-| Recupero saga | 2 min |
-| Sync Calendar in ingresso | 2 min |
-| Controllo allarmi operativi | 60 s |
-| Promemoria 24 h | 60 s (batch 200) |
-| Conferme appuntamento | 15 min (anticipo `CONFIRM_LEAD_MINUTES`, default 180) |
+| Healthcheck PostgreSQL | 30 s |
+| Refresh cache prenotazioni, ultimo momento online, allarmi operativi | 60 s |
+| Ricarica configurazione, servizi e impostazioni | 90 s |
+| Sync Calendar in ingresso, recupero saga | 2 min |
+| Promemoria del giorno prima e del giorno stesso | 5 min, mai fra le 21 e le 8 |
 | Follow-up recensioni | 30 min |
 | Pulizia lista d'attesa | 1 h |
-| Pulizia inbox e retention chat | 24 h |
+| Feste nazionali, retention chat, pulizia inbox | 24 h |
 | Verifica licenza | `LICENSE_CHECK_INTERVAL_MINUTES` (default 15, 1–1440) |
+
+La dashboard chiede le novità ogni 4 secondi a `/api/live`: tre letture su indice, un segnaposto e nient'altro.
 
 **Shutdown.** Su `SIGINT`/`SIGTERM` il processo smette di accettare messaggi, attende fino a 12 s i messaggi in corso e forza l'uscita a 20 s. La saga copre i crash oltre la finestra di drain.
 
@@ -197,7 +225,7 @@ Template in [`.env.example`](.env.example). Obbligatori all'avvio:
 | `LICENSE_PUBLIC_KEY_PEM` o `LICENSE_PUBLIC_KEY_FILE` | Chiave pubblica per la licenza firmata |
 | Credenziali Google | `GOOGLE_CREDENTIALS_JSON`, `GOOGLE_CREDENTIALS_B64`, `GOOGLE_APPLICATION_CREDENTIALS` oppure file in `DATA_DIR` |
 
-Flag e parametri rilevanti: `CALENDAR_OUTBOX_ENABLED`, `CALENDAR_INBOUND_SYNC`, `CALENDAR_SYNC_CALENDARS`, `MULTI_BOOKING_WHATSAPP_ENABLED`, `CHAT_RETENTION_DAYS`, `CONFIRM_LEAD_MINUTES`, `LICENSE_CHECK_INTERVAL_MINUTES`, `LICENSE_READ_GRACE_MINUTES`, `ADMIN_ALLOWED_ORIGINS`.
+Flag e parametri rilevanti: `CALENDAR_OUTBOX_ENABLED`, `CALENDAR_INBOUND_SYNC`, `CALENDAR_SYNC_CALENDARS`, `BOOKING_APPROVAL`, `REQUIRE_FINAL_CONFIRM`, `MULTI_BOOKING_WHATSAPP_ENABLED`, `SLOT_STEP_MINUTES`, `REMINDER_DAY_BEFORE`, `REMINDER_SAME_DAY`, `CONFIRM_LEAD_MINUTES`, `CHAT_RETENTION_DAYS`, `LICENSE_CHECK_INTERVAL_MINUTES`, `LICENSE_READ_GRACE_MINUTES`, `ADMIN_ALLOWED_ORIGINS`.
 
 La licenza è un testo `LIC=` / `SIG=` verificato con la chiave pubblica e ricontrollato periodicamente; in caso di licenza non valida il processo termina.
 
@@ -208,7 +236,7 @@ La licenza è un testo `LIC=` / `SIG=` verificato con la chiave pubblica e ricon
 - Gli allarmi SMTP contengono solo codici di stato, mai prenotazioni, numeri o chat. Le note cliente non sono esposte ad AI o servizi esterni.
 - I backup contengono dati personali: servono cifratura, conservazione e ripristino concordati.
 - Log e issue pubbliche non devono contenere numeri, conversazioni, QR, credenziali o dati cliente.
-- Audit dipendenze all'8 novembre 2026: 19 rilievi noti (11 elevati, 8 moderati, 0 critici). Vanno valutati e mitigati prima dell'uso con dati reali.
+- Audit dipendenze al 29 dicembre 2026: 16 rilievi noti (8 elevati, 8 moderati, 0 critici). Vanno valutati e mitigati prima dell'uso con dati reali.
 
 Dettagli: [SECURITY.md](SECURITY.md).
 
@@ -230,16 +258,18 @@ npm run check:php
 npm run test:php
 ```
 
-Integrazione (richiede un PostgreSQL **dedicato e cancellabile** `synk_test`; lo script può resettare lo schema `public`, **non usarlo mai con il database del salone**):
+Integrazione (richiede un PostgreSQL **dedicato e cancellabile** `synk_test`; lo script può resettare lo schema `public`, **non usarlo mai con il database vero**):
 
 ```sh
 TEST_DATABASE_URL=postgresql://synk_test:synk_test@127.0.0.1:5432/synk_test \
 SYNK_TEST_DB_ALLOW_RESET=1 npm run test:integration
 ```
 
+Le conversazioni del bot si provano in `tests/integration/conversation.mjs`: bot e PostgreSQL veri, finti solo Google e WhatsApp.
+
 Altri script: `npm run doctor` (diagnostica installazione), `npm run db:init`, `npm run release:package`.
 
-Questi comandi verificano il codice, non avviano un salone configurato e non dimostrano la disponibilità dei provider.
+Questi comandi verificano il codice, non avviano un'installazione configurata e non dimostrano la disponibilità dei provider.
 
 ## Installazione di collaudo su Windows
 
@@ -247,29 +277,23 @@ Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL
 
 | Operazione | Entrypoint |
 | --- | --- |
-| Prima installazione / menu strumenti | `INSTALLA_UNA_VOLTA.bat` |
-| Avvio e dashboard | `AVVIA_SYNK.bat` / `APRI_SYNK.bat` |
+| Prima installazione / menu strumenti | `INSTALLA_SYNK.bat` |
+| Avvio e dashboard | `AVVIA_SYNK.bat` |
 | Aggiornamento tecnico | `AGGIORNA_SYNK_TECNICO.bat` |
 | Ripristino sospeso | `RIPRISTINA_BACKUP.bat` |
 | Riconciliazione Calendar | `RIATTIVA_CALENDAR_TECNICO.bat` |
 | Esportazione USB BitLocker | `ESPORTA_BACKUP_CIFRATO_TECNICO.bat` |
 | AI locale opzionale | `ATTIVA_AI_LOCALE.bat` |
 
-**Non eseguire `docker compose down -v` con dati del salone.** Il rollback del codice non annulla una migrazione del database. Per la migrazione WhatsApp seguire [WHATSAPP_MIGRATION.md](docs/WHATSAPP_MIGRATION.md).
-
-### Dashboard
-
-<p align="center"><a href="docs/assets/dashboard-overview.webp"><img src="docs/assets/dashboard-overview.webp" width="100%" alt="Dashboard con dati sintetici e stati operativi."></a></p>
-
-Le schermate sono renderizzate da fixture sintetiche; non certificano un collegamento WhatsApp o Google Calendar funzionante. Origine e rigenerazione: [docs/readme/README.md](docs/readme/README.md).
+**Non eseguire `docker compose down -v` con dati veri.** Il rollback del codice non annulla una migrazione del database. Per la migrazione WhatsApp seguire [WHATSAPP_MIGRATION.md](docs/WHATSAPP_MIGRATION.md).
 
 ## Stato della release
 
 | Aspetto | Stato |
 | --- | --- |
-| Versione | `1.2.0-rc.6`, prerelease ricostruita per collaudo |
+| Versione | `1.3.0-rc.1`, prerelease per collaudo |
 | Pacchetti | **Ogni commit su `master`** pubblica una Prerelease; **ogni lunedì** pubblica una GitHub Release settimanale, anche senza commit nuovi. **Sono RC di collaudo, non stabili né Latest.** [GitHub Releases](https://github.com/oakvx/synkris/releases) · [Procedura](docs/PRIMO_RILASCIO.md) |
-| Test (snapshot datato, commit `9ff8000`, 8 novembre 2026) | 239/239 test Node e 6 job CI superati. Non è un test sul PC di un salone |
+| Test (snapshot del 29 dicembre 2026) | 430 test Node, 83 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
 | Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico ([PLUG_AND_PLAY.md](docs/PLUG_AND_PLAY.md)) |
 | Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, Windows e procedure di ripristino reali |
 
@@ -277,7 +301,7 @@ Lo snapshot dei test è una fotografia, non un badge live.
 
 ## Licenza
 
-**Non open source.** Software proprietario con codice consultabile (source-available). La [licenza](LICENSE.md) consente gratuitamente solo uso privato e non commerciale di una persona fisica, con attivazione firmata e rilascio manuale. Uso in saloni, aziende, per clienti, come servizio ospitato, rivendita o white-label richiede un accordo commerciale scritto. Il repository non è un'offerta vincolante e non pubblica un listino. Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
+**Non open source.** Software proprietario con codice consultabile (source-available). La [licenza](LICENSE.md) consente gratuitamente solo uso privato e non commerciale di una persona fisica, con attivazione firmata e rilascio manuale. Uso in negozi, studi, aziende, per clienti, come servizio ospitato, rivendita o white-label richiede un accordo commerciale scritto. Il repository non è un'offerta vincolante e non pubblica un listino. Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
 
 Per valutare l'adozione: [richiesta informazioni](https://github.com/oakvx/synkris/issues/new?template=richiesta-demo.yml). La richiesta è pubblica: non inserire contatti personali, dati di clienti o credenziali.
 
@@ -286,7 +310,7 @@ Per valutare l'adozione: [richiesta informazioni](https://github.com/oakvx/synkr
 | Argomento | Riferimento |
 | --- | --- |
 | Indice completo | [docs/README.md](docs/README.md) · [archivio storico](docs/history/README.md) |
-| Report di ricostruzione RC6 | [REPORT_RICOSTRUZIONE_RC6.md](docs/history/REPORT_RICOSTRUZIONE_RC6.md) |
+| Marchio e immagini | [docs/brand/README.md](docs/brand/README.md) |
 | Installazione | [LEGGIMI.txt](LEGGIMI.txt) · [Primi passi](deploy/PRIMI_PASSI.md) · [PLUG_AND_PLAY.md](docs/PLUG_AND_PLAY.md) |
 | Release e collaudo | [RELEASE.md](RELEASE.md) · [COLLAUDO.md](COLLAUDO.md) |
 | Migrazione WhatsApp | [WHATSAPP_MIGRATION.md](docs/WHATSAPP_MIGRATION.md) |

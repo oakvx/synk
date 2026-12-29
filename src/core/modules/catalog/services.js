@@ -489,7 +489,7 @@ function buildServicesMessageForPro(proEmail) {
   const groups = (typeof groupServicesByCategory === "function") ?
     groupServicesByCategory(availableRaw, labelOfSvc) : (typeof groupServicesByType === "function") ?
       groupServicesByType(availableRaw, labelOfSvc) : [{
-        title: "Trattamenti",
+        title: "Servizi",
         services: availableRaw
       }];
 
@@ -501,7 +501,7 @@ function buildServicesMessageForPro(proEmail) {
     // Un solo gruppo non ha bisogno di un titolo
     if (groups.length > 1) {
       if (lines.length) lines.push("");
-      lines.push(`*${g.title || "Altri trattamenti"}*`);
+      lines.push(`*${g.title || "Altri servizi"}*`);
     }
 
     for (const svc of (g.services || [])) {
@@ -536,8 +536,8 @@ function buildServicesMessageForPro(proEmail) {
   const proHeader = proEmail ? ` con *${proNameByEmailSafe(proEmail)}*` : "";
 
   let msg =
-    `Che trattamento vuoi prenotare${proHeader}?\n\n` +
-    (lines.length ? lines.join("\n") : "Al momento non ci sono trattamenti prenotabili.");
+    `Che servizio vuoi prenotare${proHeader}?\n\n` +
+    (lines.length ? lines.join("\n") : "Al momento non ci sono servizi prenotabili.");
 
   if (available.length > 1) msg += '\n\nRispondi con il numero o con il nome.';
 

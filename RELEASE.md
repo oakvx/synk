@@ -7,11 +7,11 @@ Il repository `oakvx/synkris` è **pubblico** e il workflow
 ora **due tipologie di pacchetti**, sempre dopo la suite CI completa:
 
 1. **Ogni commit che arriva a `master`:** una **GitHub Prerelease pubblica**,
-   con tag univoco `v1.2.0-rc.6-commit.<SHA40>`. Ogni commit rimane
+   con tag univoco `v1.3.0-rc.1-commit.<SHA40>`. Ogni commit rimane
    identificabile e i tag **non vengono spostati**. Le PR non pubblicano
    release: la pubblicazione avviene dopo il merge, con il push su `master`.
 2. **Ogni lunedì alle 06:17 UTC:** una **GitHub Release settimanale pubblica**
-   con tag `v1.2.0-rc.6-weekly.AAAAwSS` (settimana ISO, per esempio
+   con tag `v1.3.0-rc.1-weekly.AAAAwSS` (settimana ISO, per esempio
    `2026w46`). Funziona **anche senza commit nuovi**: prende l'ultimo
    commit del branch predefinito al momento dello schedule. Un tentativo
    successivo nella stessa settimana non crea duplicati o sposta il tag.
@@ -23,7 +23,7 @@ esecuzioni `schedule` per carico o disattivarle dopo 60 giorni di inattività
 di un repository pubblico.
 
 **La release settimanale non è una versione stabile:** il software resta
-`1.2.0-rc.6` e non ha completato il collaudo su Windows reale con
+`1.3.0-rc.1` e non ha completato il collaudo su Windows reale con
 WhatsApp/Google Calendar, né la revisione di tutte le dipendenze.
 La release settimanale viene pubblicata come GitHub Release normale,
 ma il titolo e le note riportano *SOLO COLLAUDO* e `--latest=false`
@@ -73,7 +73,7 @@ selezionando `master`. Il parametro `publication` offre:
 | `artifacts-only` (predefinita) | Esegue i test e genera solo l'artifact CI, senza release |
 | `commit-prerelease` | Pubblica una prerelease del commit scelto, se non esiste già |
 | `weekly-release` | Pubblica la Release della settimana ISO corrente, se non esiste già |
-| `draft-rc` | Crea la bozza non pubblica del tag canonico `v1.2.0-rc.6` |
+| `draft-rc` | Crea la bozza non pubblica del tag canonico `v1.3.0-rc.1` |
 
 La pubblicazione manuale è permessa **solo da `master`**; una build
 `artifacts-only` può essere eseguita anche da un branch diverso.
@@ -84,10 +84,10 @@ diverso, l'operazione fallisce senza cambiare il tag originario.
 
 Gli allegati sono:
 
-- `synk-1.2.0-rc.6.zip` — ZIP piatto, con
+- `synk-1.3.0-rc.1.zip` — ZIP piatto, con
   `INSTALLA_SYNK.bat`, `AVVIA_SYNK.bat`, dashboard,
   Docker/Compose, `PRIMO_AVVIO.txt` e documenti di collaudo.
-- `synk-1.2.0-rc.6.zip.sha256` — checksum dell'archivio.
+- `synk-1.3.0-rc.1.zip.sha256` — checksum dell'archivio.
 - `RELEASE-MANIFEST.json` — file, hash, commit e stato sorgenti.
 
 Il checksum controlla l'integrità, **non costituisce una firma
@@ -103,8 +103,8 @@ npm run check
 npm test
 npm run audit:release
 npm run release:package
-node scripts/release/archive.mjs artifacts/synk-1.2.0-rc.6.zip
-(cd artifacts && sha256sum --check synk-1.2.0-rc.6.zip.sha256)
+node scripts/release/archive.mjs artifacts/synk-1.3.0-rc.1.zip
+(cd artifacts && sha256sum --check synk-1.3.0-rc.1.zip.sha256)
 ```
 
 Per gli aggiornamenti di versione, sincronizzare il lockfile e verificare
@@ -125,7 +125,7 @@ gestiti fuori dal repository e dalla release.
 
 Estrarre tutto in una cartella Windows locale dedicata e fissa (evitare cartelle
 condivise o sincronizzate). `INSTALLA_SYNK.bat` apre il menu: Invio avvia
-il wizard per team, trattamenti e orari, importazione dei tre file privati e
+il wizard per team, servizi e orari, importazione dei tre file privati e
 configurazione CALENDAR_ID/APP_HWID. Non servono JSON manuali o Node/PHP sul PC.
 Il doctor Docker è read-only, senza rete o dipendenze avviate e usa il verificatore
 di produzione prima del bootstrap. Il bootstrap verifica realmente firma e HWID.
@@ -152,7 +152,7 @@ consapevolmente, mai un’impostazione implicita dell’installazione.
 
 **Aggiornamento da OpenWA:** la nuova libreria non legge il vecchio formato.
 Fermare la vecchia istanza, conservare backup e file preesistenti e associare un
-nuovo QR da Conversazioni. Non avviare due bot sullo stesso account. Il profilo
+nuovo QR da Impostazioni. Non avviare due bot sullo stesso account. Il profilo
 LocalAuth è in `runtime/session/whatsapp-web.js/session-whatsapp-ai/` nel deploy
 Compose; la cache è nella sottocartella `web-cache/`. `destroy()` conserva il
 profilo: non usare `logout()` come arresto. I backup PostgreSQL non includono
@@ -169,7 +169,7 @@ WhatsApp. Il passaggio non cambia le verifiche di licenza firmata/HWID.
 
 Le password casuali vengono generate solo per i valori mancanti/dimostrativi,
 mai ruotando alla cieca una password di database esistente:
-conservare la password dashboard nel gestore password del salone. Lo script non
+conservare la password dashboard nel gestore password dell'attività. Lo script non
 rimpiazza una configurazione privata esistente. Docker Desktop deve essere
 attivo, con motore Linux/WSL2 e avvio dopo il login Windows.
 
@@ -224,7 +224,7 @@ rimettono indiscriminatamente in coda i job `attention`.
 `RIATTIVA_CALENDAR_TECNICO.bat` richiede la conferma testuale
 `CALENDAR VERIFICATO`, verifica l’avvio dei servizi e rimuove il flag solo alla
 fine; le operazioni da verificare non vengono automaticamente risolte. Attendere
-una nuova sync entrante e monitorare il Centro operativo. Un errore dopo il
+una nuova sync entrante e guardare Impostazioni, Da controllare. Un errore dopo il
 tentativo di restore non comporta mai un riavvio automatico.
 
 ## 6. Backup su USB

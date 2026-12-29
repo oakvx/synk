@@ -1,139 +1,272 @@
+/** L'interfaccia vera in un browser simulato: si preme e si legge come farebbe chi sta al banco. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {JSDOM} from 'jsdom';
-import {buildOnboardingStatus} from '../src/services/onboarding-status.js';
-const onboardingFixture=()=>buildOnboardingStatus({state:{dbOnline:true,licenseStatus:'valid',online:false},catalog:{services:1,professionals:1,assignments:1,opening_days:5,unassigned_services:0}});
-const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const catalog={services:[{service_id:1,service_name:'Manicure <script>alert(1)</script>',default_duration_min:30,buffer_after_min:10,is_active:true},{service_id:2,service_name:'Pedicure',default_duration_min:40,buffer_after_min:5,is_active:true}],professionals:[{professional_id:1,full_name:'Operatrice',is_active:true,email:'test@example.com'}],assignments:[{professional_id:1,service_id:1,duration_min:45},{professional_id:1,service_id:2,duration_min:40}]};
-async function page(handler=()=>undefined) {
-  const dom=new JSDOM(read('dashboard/view.html').replaceAll('{{CSRF_TOKEN}}','test-csrf').replaceAll('{{VERSION}}','1.2.0-rc.6'),{url:'https://salon.example/',runScripts:'outside-only'});
-  await new Promise(resolve=>dom.window.document.addEventListener('DOMContentLoaded',resolve,{once:true}));
-  const {window:w}=dom;const requests=[];
-  w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
-  w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
-  w.confirm=()=>true;
-  w.fetch=async(url,options={})=>{
-    const uri=new URL(url,'https://salon.example');const route=uri.searchParams.get('route');const bridge=uri.searchParams.get('path');
-    const request={route,bridge,method:options.method||'GET',body:options.body?JSON.parse(options.body):undefined,headers:options.headers};requests.push(request);
-    const custom=await handler(request);
-    if(custom)return{ok:custom.status<400,status:custom.status,json:async()=>custom.body};
-    const data=bridge==='/api/onboarding'?onboardingFixture():bridge==='/api/chats'?{chats:[]}:bridge==='/api/session/qr'?{connected:false,qr:null}:route==='db_catalog'?structuredClone(catalog):route==='db_clients'?{clients:[{client_id:7,full_name:'Cliente <img src=x onerror=alert(1)>'}]}:route==='db_appointments'?{appointments:[],limit:100,maintenance:false}:bridge==='/api/operations'?{database:true,whatsapp:false,syncStatus:'disabled',incidents:{privacy:[]},backlog:[]}:bridge?.startsWith('/api/analytics')?{months:[]}:{ok:true};
-    return{ok:true,status:200,json:async()=>data};
+import { JSDOM } from 'jsdom';
+import { buildOnboardingStatus } from '../src/services/onboarding-status.js';
+
+const read = name => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const VIEW = read('dashboard/view.html');
+const SCRIPTS = [...VIEW.matchAll(/<script defer src="\/([^"]+)"/g)].map(match => match[1]);
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
+
+const CATALOG = {
+  services: [{ service_id: 1, service_name: 'Manicure <script>alert(1)</script>', default_duration_min: 30, buffer_after_min: 10, base_price: '25.00', is_active: true, synonyms: 'unghie' },
+    { service_id: 2, service_name: 'Pedicure', default_duration_min: 40, buffer_after_min: 5, base_price: '30.00', is_active: true, synonyms: '' }],
+  professionals: [{ professional_id: 1, full_name: 'Giulia Bianchi', is_active: true, email: 'g@example.com', days_off: '' },
+    { professional_id: 2, full_name: 'Marta Verdi', is_active: true, email: 'm@example.com', days_off: '3' }],
+  assignments: [{ professional_id: 1, service_id: 1, duration_min: 45 }, { professional_id: 1, service_id: 2, duration_min: 40 }, { professional_id: 2, service_id: 2, duration_min: 40 }],
+};
+const PLAN = { closedDates: ['2026-12-25'], hours: [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, closed: weekday === 7, open: '09:00', close: '18:00', breakStart: '13:00', breakEnd: '14:00' })) };
+// Martedi 15 dicembre 2026, 09:30 a Roma
+const VISIT = { appointment_id: 10, client_id: 7, client_name: 'Ada <img src=x onerror=alert(1)>', client_phone: '393331112233', professional_id: 1, professional_name: 'Giulia Bianchi', service_ids: [1], service_names: 'Manicure',
+  start_time: '2026-12-15T08:30:00Z', end_time: '2026-12-15T09:25:00Z', status: 'confirmed', price: '25.00', updated_at: 'v1', calendar_status: 'synced' };
+const checklist = () => buildOnboardingStatus({ state: { dbOnline: true, licenseStatus: 'valid', online: false }, catalog: { services: 1, professionals: 1, assignments: 1, opening_days: 5, unassigned_services: 0 } });
+
+/** `answers` puo' sostituire ogni risposta: { status, body } oppure undefined per quella normale */
+async function open(hash = '#agenda', answers = () => undefined, { now = '2026-12-15T08:00:00Z', zone = 'Europe/Rome' } = {}) {
+  const dom = new JSDOM(VIEW.replaceAll('{{CSRF_TOKEN}}', 'test-csrf').replaceAll('{{VERSION}}', '9.9.9'), { url: `https://salon.example/${hash}`, runScripts: 'outside-only', pretendToBeVisual: true });
+  await new Promise(resolve => dom.window.document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  const { window } = dom, { document } = window, requests = [];
+  window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
+  window.HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open'); };
+  window.scrollTo = () => {};
+  const context = dom.getInternalVMContext();
+  vm.runInContext(`{ const Real = Date, at = Real.parse(${JSON.stringify(now)}); globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } }; }`, context);
+  assert.ok(zone);
+  const normal = { '/api/operations': { whatsapp: true, database: true, syncStatus: 'ok', lastSync: '2026-12-15T07:59:00Z', humanRequests: 0, backlog: [], incidents: {} }, '/api/schedule': PLAN, '/api/live': { cursor: '1.1.1', changed: false, messages: [], bookings: [] },
+    '/api/absences': { absences: [], professionals: CATALOG.professionals }, '/api/chats': { chats: [] }, '/api/session/qr': { connected: false, qr: null }, '/api/onboarding': checklist(),
+    '/api/settings': { settings: { salon_name: 'Salone Prova' } }, '/api/backups': { backups: [] }, '/diagnostics': { licenseStatus: 'valid', databaseReady: true }, '/api/ai': { enabled: false },
+    db_catalog: CATALOG, db_appointments: { appointments: [VISIT], maintenance: false }, db_clients: { clients: [{ client_id: 7, full_name: 'Ada Po', phone: '393331112233' }] } };
+  window.fetch = async (url, init = {}) => {
+    const address = new URL(url, 'https://salon.example');
+    const path = address.searchParams.get('path') || address.searchParams.get('route');
+    const request = { path, query: address.searchParams, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : undefined, headers: init.headers };
+    requests.push(request);
+    const special = answers(request);
+    const answer = special || { status: 200, body: structuredClone(normal[path.split('?')[0]] || { ok: true }) };
+    return { ok: answer.status < 400, status: answer.status, json: async () => answer.body };
   };
-  const context=dom.getInternalVMContext();
-  for(const name of ['app','management-appointments','management-catalog','operations','onboarding','analytics'])vm.runInContext(read('dashboard/assets/'+name+'.js'),context,{filename:name+'.js'});
-  w.document.dispatchEvent(new w.Event('DOMContentLoaded'));await tick();
-  return{dom,w,requests,eval:code=>vm.runInContext(code,context),$:id=>w.document.getElementById(id)};
+  for (const name of SCRIPTS) vm.runInContext(read(name), context, { filename: name });
+  document.dispatchEvent(new window.Event('DOMContentLoaded'));
+  await settle();
+  const all = selector => [...document.querySelectorAll(selector)];
+  const byText = (text, scope = document) => [...scope.querySelectorAll('button')].find(node => node.textContent.trim().startsWith(text));
+  return { window, document, requests, all, byText, run: async code => { await vm.runInContext(code, context); await settle(); }, $: id => document.getElementById(id),
+    async press(target) { const node = typeof target === 'string' ? byText(target) : target; assert.ok(node, `manca il pulsante ${target}`); assert.equal(node.disabled, false, `spento: ${node.textContent}`); node.click(); await settle(); },
+    async submit(form, times = 1) { for (let i = 0; i < times; i++) form.dispatchEvent(new window.SubmitEvent('submit', { cancelable: true, submitter: form.querySelector('[type=submit]') })); await settle(); },
+    set(node, value, event = 'change') { node.value = value; node.dispatchEvent(new window.Event(event, { bubbles: true })); },
+    close: () => window.close() };
 }
-test('dashboard uses real service states and safe navigation without inline scripts',async()=>{
-  const ui=await page();try{
-    assert.match(ui.$('statusCards').textContent,/Non connesso/);
-    await ui.eval("synkShowPage('appointments')");
-    assert.equal(ui.w.document.querySelector('[data-section="appointments"]').hidden,false);
-    assert.equal(ui.w.document.querySelector('[data-section="overview"]').hidden,true);
-    assert.match(ui.$('appointmentList').textContent,/Nessun appuntamento/);
-    assert.equal(ui.w.document.querySelectorAll('script:not([src])').length,0);
-  }finally{ui.w.close();}
-});
-test('appointment editor loads clients independently and includes personalized duration and buffer',async()=>{
-  const ui=await page();try{
-    await ui.eval('gApptOpenForm(null)');
-    assert.ok(ui.requests.some(r=>r.route==='db_clients'));
-    ui.$('gApptProfessional').value='1';ui.$('gApptProfessional').dispatchEvent(new ui.w.Event('change'));
-    const checks=ui.w.document.querySelectorAll('.gApptSvcCheck');
-    for(const check of checks){check.checked=true;check.dispatchEvent(new ui.w.Event('change'));}
-    assert.equal(ui.$('gApptTotal').textContent,'100 min');
-    assert.equal(ui.$('gApptServices').querySelector('script'),null);
-    assert.equal(ui.$('gApptClient').querySelector('img'),null);
-    assert.match(ui.$('gApptClient').textContent,/<img/);
-    assert.equal(ui.$('gApptDialog').open,true);
-  }finally{ui.w.close();}
-});
-test('failed Calendar save cannot close the form or show successful booking',async()=>{
-  const ui=await page(r=>r.route==='db_appointment_save'?{status:503,body:{error:'calendar_unavailable'}}:undefined);
-  try{
-    await ui.eval('gApptOpenForm(null)');ui.$('gApptProfessional').value='1';ui.$('gApptProfessional').dispatchEvent(new ui.w.Event('change'));
-    const check=ui.w.document.querySelector('.gApptSvcCheck');check.checked=true;check.dispatchEvent(new ui.w.Event('change'));
-    ui.$('gApptClient').value='7';ui.$('gApptStart').value='2099-01-15T09:30';
-    ui.$('gApptForm').dispatchEvent(new ui.w.SubmitEvent('submit',{cancelable:true,submitter:ui.$('gApptSave')}));await tick();await tick();
-    assert.equal(ui.$('gApptDialog').open,true);
-    assert.equal(ui.$('toast').classList.contains('is-error'),true);
-    assert.match(ui.$('toast').textContent,/Nessuna conferma/);
-    assert.equal(ui.requests.filter(r=>r.route==='db_appointment_save').length,1);
-    const save=ui.requests.find(r=>r.route==='db_appointment_save');assert.equal(save.headers['X-CSRF-Token'],'test-csrf');
-    assert.equal(save.body.startTime,'2099-01-15T09:30');
-    assert.equal(ui.w.localStorage.length,0);
-  }finally{ui.w.close();}
-});
-test('successful local save is explicitly shown as queued Calendar synchronization',async()=>{
-  const ui=await page(r=>r.route==='db_appointment_save'?{status:201,body:{id:10,calendarStatus:'pending'}}:undefined);
-  try{
-    await ui.eval('gApptOpenForm(null)');ui.$('gApptProfessional').value='1';ui.$('gApptProfessional').dispatchEvent(new ui.w.Event('change'));
-    const check=ui.w.document.querySelector('.gApptSvcCheck');check.checked=true;check.dispatchEvent(new ui.w.Event('change'));
-    ui.$('gApptClient').value='7';ui.$('gApptStart').value='2099-01-15T09:30';
-    for(let i=0;i<2;i++)ui.$('gApptForm').dispatchEvent(new ui.w.SubmitEvent('submit',{cancelable:true,submitter:ui.$('gApptSave')}));
-    await tick();await tick();
-    assert.equal(ui.requests.filter(r=>r.route==='db_appointment_save').length,1);
-    assert.equal(ui.$('gApptDialog').open,false);
-    assert.match(ui.$('toast').textContent,/Sincronizzazione Calendar in coda/);
-  }finally{ui.w.close();}
-});
-test('failed agenda loads clear the in-memory projection rather than falling back to browser data',async()=>{
-  const ui=await page(r=>r.route==='db_appointments'?{status:503,body:{error:'database_unavailable'}}:undefined);
-  try{
-    ui.eval('APP.bookings=[{id:123}]');
-    await assert.rejects(ui.eval('gLoadAppointments()'));
-    assert.equal(ui.eval('APP.bookings.length'),0);
-    assert.match(ui.$('appointmentList').textContent,/Nessun dato locale sostitutivo/);
-  }finally{ui.w.close();}
+const withPage = (...args) => async (work) => { const page = await open(...args); try { await work(page); } finally { page.close(); } };
+
+test('agenda: una colonna per persona, appuntamento all’altezza giusta, nomi mai interpretati come HTML', () => withPage()(async page => {
+  assert.equal(page.$('agendaTitle').textContent.trim(), 'Martedì 15 dicembre');
+  assert.deepEqual(page.all('.day-heads h2').map(node => node.textContent), ['Giulia Bianchi', 'Marta Verdi']);
+  const [booking] = page.all('.slip');
+  assert.equal(booking.parentElement, page.all('.day-column')[0]);
+  assert.equal(booking.style.getPropertyValue('--at'), '0.5', 'mezz’ora dopo l’apertura');
+  assert.match(booking.textContent, /Ada <img.*09:30 Manicure/);
+  assert.equal(page.document.querySelector('main img, main script'), null);
+  assert.equal(page.all('script:not([src]), [style*="javascript"]').length, 0);
+  assert.equal(page.window.localStorage.length, 0);
+}));
+
+test('agenda: chiusure, giorni liberi e appuntamenti annullati', () => withPage('#agenda', ({ path }) => path === 'db_appointments' ? { status: 200, body: { maintenance: false, appointments: [VISIT, { ...VISIT, appointment_id: 11, status: 'cancelled' }] } } : undefined)(async page => {
+  assert.equal(page.all('.slip').length, 1, 'gli annullati non occupano spazio');
+  await page.press(page.all('.week-day')[2]);
+  assert.match(page.all('.day-column')[1].textContent, /Giorno libero/);
+  await page.press(page.all('.week-day')[6]);
+  assert.match(page.$('agendaBody').textContent, /Siete chiusi[\s\S]*domenica è giorno di chiusura/);
+}));
+
+test('agenda: se il database non risponde non restano appuntamenti vecchi sullo schermo', async () => {
+  let broken = false;
+  await withPage('#agenda', ({ path }) => (path === 'db_appointments' && broken ? { status: 503, body: { error: 'operation_unavailable' } } : undefined))(async page => {
+    assert.equal(page.all('.slip').length, 1);
+    broken = true;
+    await page.press('Oggi').catch(() => {});
+    page.$('weekForward').click(); await settle();
+    assert.equal(page.all('.slip').length, 0);
+    assert.match(page.$('agendaBody').textContent, /Non mostro dati vecchi/);
+    assert.match(page.$('toast').textContent, /database non risponde/);
+  });
 });
 
-test('ambiguous WhatsApp delivery warns the operator without clearing or retrying the message',async()=>{
-  const ui=await page(r=>r.bridge==='/api/send'?{status:502,body:{error:'delivery_unknown'}}:
-    r.bridge?.startsWith('/api/messages')?{status:200,body:{messages:[]}}:undefined);
-  try{
-    await ui.eval("selectChat({chatId:'393331234567@c.us',paused:false})");
-    ui.$('chatText').value='Messaggio di prova sintetico';
-    for(let i=0;i<2;i++)ui.$('chatSendForm').dispatchEvent(new ui.w.SubmitEvent('submit',{cancelable:true,submitter:ui.$('chatSend')}));
-    await tick();await tick();
-    assert.equal(ui.requests.filter(r=>r.bridge==='/api/send').length,1);
-    assert.equal(ui.$('chatText').value,'Messaggio di prova sintetico');
-    assert.equal(ui.$('toast').classList.contains('is-error'),true);
-    assert.match(ui.$('toast').textContent,/Esito invio WhatsApp incerto/);
-    assert.match(ui.$('toast').textContent,/verifica in WhatsApp prima/);
-  }finally{ui.w.close();}
-});
+test('nuovo appuntamento: durata personale e pausa, prezzo, solo chi sa fare tutto', () => withPage()(async page => {
+  await page.press('Segna');
+  await page.press(page.document.querySelector('#bookingResults .row'));
+  assert.match(page.$('bookingClient').textContent, /Ada Po 333 111 2233/);
+  page.set(page.$('bookingPro'), '1');
+  for (const box of page.all('#bookingServices input')) { box.checked = true; box.dispatchEvent(new page.window.Event('change')); }
+  page.set(page.$('bookingTime'), '10:00', 'input');
+  assert.equal(page.$('bookingTotal').textContent.replace(/\s/g, ' '), 'Dura 1 h 40 min, finisce alle 11:40, 55 €');
+  assert.equal([...page.$('bookingPro').options].find(option => option.value === '2').disabled, true, 'Marta non fa la manicure');
+  assert.equal(page.$('bookingServices').querySelector('script'), null);
+}));
 
-test('first-run checklist uses measured steps and takes the operator straight to QR pairing',async()=>{
-  const ui=await page();try{
-    assert.match(ui.$('onboardingSummary').textContent,/3 di 6/);
-    assert.equal(ui.$('onboardingList').children.length,6);
-    assert.equal(ui.$('onboardingProgress').value,3);
-    const action=ui.$('onboardingActions').querySelector('button');assert.match(action.textContent,/Collega WhatsApp/);
-    action.click();await tick();assert.equal(ui.eval('APP.page'),'chats');
-    assert.equal(ui.w.localStorage.length,0);
-  }finally{ui.w.close();}
+async function fillBooking(page) {
+  await page.press('Segna');
+  await page.press(page.document.querySelector('#bookingResults .row'));
+  page.set(page.$('bookingPro'), '1');
+  const [box] = page.all('#bookingServices input'); box.checked = true; box.dispatchEvent(new page.window.Event('change'));
+  page.$('bookingDay').value = '2026-12-16'; page.$('bookingTime').value = '09:30';
+}
+test('salvataggio rifiutato: il modulo resta aperto e si legge il perché', () => withPage('#agenda', ({ path }) => (path === 'db_appointment_save' ? { status: 503, body: { error: 'calendar_unavailable' } } : undefined))(async page => {
+  await fillBooking(page);
+  await page.submit(page.$('bookingForm'));
+  assert.equal(page.$('sheet').open, true);
+  assert.match(page.$('sheetError').textContent, /non ho salvato nulla/, 'l’errore si legge nel modulo, non dietro');
+}));
+test('doppio clic su Segna: una sola richiesta, poi si torna al giorno prenotato', () => withPage('#agenda', ({ path }) => (path === 'db_appointment_save' ? { status: 201, body: { id: 12, calendarStatus: 'pending' } } : undefined))(async page => {
+  await fillBooking(page);
+  await page.submit(page.$('bookingForm'), 2);
+  const saves = page.requests.filter(request => request.path === 'db_appointment_save');
+  assert.equal(saves.length, 1);
+  assert.deepEqual(saves[0].body, { clientId: 7, professionalId: 1, serviceIds: [1], startTime: '2026-12-16T09:30' });
+  assert.equal(saves[0].headers['X-CSRF-Token'], 'test-csrf');
+  assert.equal(page.$('sheet').open, false);
+  assert.equal(page.$('agendaTitle').textContent.trim(), 'Mercoledì 16 dicembre');
+}));
+test('cliente nuovo con un numero già noto: si sceglie quello che c’è', () => withPage('#agenda', ({ path }) => (path === 'db_client_create' ? { status: 409, body: { error: 'client_phone_exists', client: { id: 7, name: 'Ada Po' } } } : undefined))(async page => {
+  await page.press('Segna');
+  await page.press(page.byText('Nuovo cliente', page.$('bookingResults')));
+  page.$('newClientName').value = 'Ada'; page.$('newClientPhone').value = '333 111 2233';
+  await page.press('Aggiungi cliente');
+  assert.match(page.$('bookingClient').textContent, /Ada Po/);
+  assert.match(page.$('toast').textContent, /già di Ada Po/);
+}));
+
+test('disdire chiede conferma con parole chiare e manda la versione letta', () => withPage()(async page => {
+  await page.press(page.all('.slip')[0]);
+  assert.match(page.$('sheet').textContent, /Martedì 15 dicembre, 09:30–10:25 \(55 min\)/);
+  await page.press('Disdici');
+  assert.equal(page.requests.some(request => request.path === 'db_appointment_cancel'), false);
+  await page.press(page.byText('Disdici senza avvisare', page.$('sheet')));
+  assert.equal(page.requests.some(request => request.path === '/api/appointments/notify'), false);
+  assert.deepEqual(page.requests.find(request => request.path === 'db_appointment_cancel').body, { id: 10, updatedAt: 'v1', status: 'cancelled' });
+}));
+test('finché Google Calendar non ha confermato, l’appuntamento non si tocca', () => withPage('#agenda', ({ path }) => (path === 'db_appointments' ? { status: 200, body: { maintenance: false, appointments: [{ ...VISIT, calendar_status: 'pending' }] } } : undefined))(async page => {
+  await page.press(page.all('.slip')[0]);
+  assert.equal(page.byText('Sposta o modifica', page.$('sheet')).disabled, true);
+  assert.match(page.$('sheet').textContent, /fra qualche secondo potrai modificarlo/);
+}));
+
+const CHAT = { chatId: '393331112233@c.us', clientName: 'Ada Po', paused: true, wantsHuman: true, preview: '*Ciao*, posso parlare con qualcuno?', lastActiveAt: '2026-12-15T07:50:00Z' };
+const chatAnswers = extra => request => extra?.(request) || (request.path === '/api/chats' ? { status: 200, body: { chats: [CHAT] } } :
+  request.path.startsWith('/api/messages') ? { status: 200, body: { messages: [{ direction: 'in', body: 'Posso *parlare* con <b>qualcuno</b>?', at: '2026-12-15T07:50:00Z' }] } } : undefined);
+test('messaggi: chi chiede di una persona si vede, il testo resta testo', () => withPage('#messaggi', chatAnswers())(async page => {
+  assert.match(page.$('chatList').textContent, /Ada Po.*Ciao, posso.*Chiede di te/);
+  await page.press(page.document.querySelector('#chatList .row'));
+  assert.equal(page.document.querySelector('.bubble p').textContent, 'Posso parlare con <b>qualcuno</b>?');
+  assert.equal(page.document.querySelector('.bubble b'), null);
+  assert.ok(page.byText('Riattiva il bot'));
+}));
+test('messaggi: invio incerto, il testo resta lì e non si rimanda da solo', () => withPage('#messaggi', chatAnswers(({ path }) => (path === '/api/send' ? { status: 502, body: { error: 'delivery_unknown' } } : undefined)))(async page => {
+  await page.press(page.document.querySelector('#chatList .row'));
+  page.$('chatText').value = 'Arrivo subito';
+  await page.submit(page.$('chatForm'), 2);
+  assert.equal(page.requests.filter(request => request.path === '/api/send').length, 1);
+  assert.equal(page.$('chatText').value, 'Arrivo subito');
+  assert.match(page.$('toast').textContent, /Controlla su WhatsApp prima di rimandarlo/);
+}));
+
+test('WhatsApp scollegato: si vede nell’isola, porta alle impostazioni e l’agenda funziona', () => withPage('#agenda', ({ path }) => (path === '/api/operations' ? { status: 200, body: { whatsapp: false, humanRequests: 2, syncStatus: 'ok', backlog: [], incidents: {} } } : undefined))(async page => {
+  assert.match(page.$('islandNext').textContent, /WhatsApp scollegato/);
+  assert.equal(page.$('navMessages').textContent, '2');
+  assert.equal(page.all('.slip').length, 1);
+  await page.press(page.$('islandNext'));
+  assert.equal(page.window.location.hash, '#impostazioni');
+}));
+
+test('primi passi: solo controlli misurati, e una lettura fallita toglie anche il verde di prima', async () => {
+  let broken = false;
+  await withPage('#impostazioni', ({ path }) => (path === '/api/onboarding' && broken ? { status: 503, body: { error: 'onboarding_unavailable' } } : undefined))(async page => {
+    assert.equal(page.$('onboardingSummary').textContent, '3 di 6');
+    assert.equal(page.$('onboardingList').children.length, 6);
+    broken = true;
+    await page.press('Ricontrolla');
+    assert.equal(page.$('onboardingProgress').value, 0);
+    assert.match(page.$('onboardingSummary').textContent, /non disponibili/);
+    assert.equal(page.$('onboardingList').children.length, 0);
+  });
 });
-test('a failed checklist refresh removes previous green state instead of showing stale success',async()=>{
-  let failing=false;const ui=await page(r=>r.bridge==='/api/onboarding'&&failing?{status:503,body:{error:'onboarding_unavailable'}}:undefined);
-  try{
-    assert.equal(ui.$('onboardingProgress').value,3);failing=true;await ui.eval('loadOnboarding()');
-    assert.equal(ui.$('onboardingProgress').value,0);assert.match(ui.$('onboardingSummary').textContent,/non disponibile/);
-    assert.equal(ui.$('onboardingList').querySelectorAll('.badge.good').length,0);assert.equal(ui.$('onboardingActions').children.length,0);
-  }finally{ui.w.close();}
+test('primi passi: testo del server non diventa HTML né un indirizzo arbitrario', async () => {
+  const report = checklist(); Object.assign(report.steps[3], { title: '<img src=x onerror=alert(1)>', page: 'javascript:alert(1)' });
+  await withPage('#impostazioni', ({ path }) => (path === '/api/onboarding' ? { status: 200, body: report } : undefined))(async page => {
+    assert.equal(page.$('onboardingList').querySelector('img'), null);
+    assert.equal(page.$('onboardingActions').children.length, 0);
+  });
 });
-test('completed automatic checklist still calls for live acceptance and cannot certify production',async()=>{
-  const report=onboardingFixture();for(const step of report.steps)step.status='done';
-  const ui=await page(r=>r.bridge==='/api/onboarding'?{status:200,body:report}:undefined);
-  try{assert.match(ui.$('onboardingSummary').textContent,/6 di 6/);assert.match(ui.$('onboardingMessage').textContent,/restano il collaudo WhatsApp/);assert.equal(ui.$('onboardingActions').children.length,0);}
-  finally{ui.w.close();}
+test('QR: si mostra solo un’immagine PNG incorporata', async () => {
+  for (const [qr, shown] of [['data:image/png;base64,AAAA', true], ['https://evil.example/qr.png', false], ['data:image/svg+xml;base64,AAAA', false]]) {
+    await withPage('#impostazioni', ({ path }) => (path === '/api/session/qr' ? { status: 200, body: { connected: false, qr } } : undefined))(async page => {
+      assert.equal(Boolean(page.document.querySelector('#whatsappPanel img')), shown);
+    });
+  }
 });
-test('checklist provider text stays text and cannot inject markup or arbitrary navigation',async()=>{
-  const report=onboardingFixture();report.steps[3].title='<img src=x onerror=alert(1)>';report.steps[3].page='javascript:alert(1)';
-  const ui=await page(r=>r.bridge==='/api/onboarding'?{status:200,body:report}:undefined);
-  try{assert.equal(ui.$('onboardingList').querySelector('img'),null);assert.match(ui.$('onboardingList').textContent,/<img/);assert.equal(ui.$('onboardingActions').children.length,0);}
-  finally{ui.w.close();}
+test('impostazioni: si salva solo ciò che è cambiato', () => withPage('#impostazioni')(async page => {
+  assert.equal(page.$('settingsForm').elements.salon_name.value, 'Salone Prova');
+  page.$('settingsForm').elements.salon_address.value = ' Via Roma 1 ';
+  await page.submit(page.$('settingsForm'));
+  assert.deepEqual(page.requests.filter(request => request.method === 'PUT').map(request => request.body), [{ key: 'salon_address', value: 'Via Roma 1' }]);
+}));
+
+const row = extra => ({ ...VISIT, client_name: 'Ada Po', ...extra });
+const agendaWith = (rows, extra) => request => extra?.(request) || (request.path === 'db_appointments' ? { status: 200, body: { maintenance: false, appointments: typeof rows === 'function' ? rows() : rows } } : undefined);
+
+test('spillone: conta i lavori passati, non chi non è venuto né chi aspetta una risposta', () => withPage('#agenda', agendaWith([
+  row({ appointment_id: 1, start_time: '2026-12-15T08:00:00Z', end_time: '2026-12-15T08:30:00Z' }), row({ appointment_id: 2, start_time: '2026-12-15T08:30:00Z', end_time: '2026-12-15T09:00:00Z', status: 'no_show' }),
+  row({ appointment_id: 3, start_time: '2026-12-15T14:00:00Z', end_time: '2026-12-15T15:00:00Z' }), row({ appointment_id: 4, start_time: '2026-12-15T16:00:00Z', end_time: '2026-12-15T17:00:00Z', status: 'pending' })]), { now: '2026-12-15T10:00:00Z' })(async page => {
+  assert.equal(page.$('agendaCount').textContent, '1 fatto, 2 da fareUno giallo aspetta un tuo sì');
+  assert.equal(page.all('#spike polygon').length, 1);
+  assert.deepEqual(page.all('.slip').map(node => node.className.replace('slip', '').trim()), ['is-short is-over', 'is-short is-over is-missed', '', 'is-ask']);
+  assert.equal(page.$('islandNext').textContent, '15:00 Ada');
+}));
+
+test('richiesta gialla: prima si conferma in agenda, poi parte il messaggio', () => withPage('#agenda', agendaWith([row({ status: 'pending' })]))(async page => {
+  await page.press(page.document.querySelector('.slip'));
+  await page.press(page.byText('Va bene', page.$('sheet')));
+  const sent = page.requests.filter(request => request.method === 'POST').map(request => [request.path, request.body]);
+  assert.deepEqual(sent, [['db_appointment_cancel', { id: 10, updatedAt: 'v1', status: 'confirmed' }], ['/api/appointments/notify', { id: 10, kind: 'accepted' }]]);
+  assert.match(page.$('toast').textContent, /Confermato\. Ada riceve un messaggio/);
+}));
+test('disdetta con avviso: se WhatsApp non va, si dice che è salvata ma che manca il messaggio', () => withPage('#agenda', agendaWith([row()], ({ path }) => (path === '/api/appointments/notify' ? { status: 503, body: { error: 'client_not_ready' } } : undefined)))(async page => {
+  await page.press(page.document.querySelector('.slip'));
+  await page.press(page.byText('Disdici', page.$('sheet')));
+  await page.press(page.byText('Disdici e avvisa', page.$('sheet')));
+  assert.match(page.$('toast').textContent, /Disdetto\. Il messaggio però non è partito\. WhatsApp non è collegato/);
+}));
+test('spostare un appuntamento chiede se avvisare, senza farlo da solo', () => withPage('#agenda', agendaWith([row()], ({ path }) => (path === 'db_appointment_save' ? { status: 200, body: { id: 10 } } : undefined)))(async page => {
+  await page.press(page.document.querySelector('.slip'));
+  await page.press(page.byText('Sposta o modifica', page.$('sheet')));
+  page.$('bookingTime').value = '11:00';
+  await page.submit(page.$('bookingForm'));
+  assert.match(page.$('sheet').textContent, /Ada Po non sa ancora del nuovo orario: martedì 15 dicembre alle 11:00/);
+  assert.equal(page.requests.some(request => request.path === '/api/appointments/notify'), false);
+  await page.press(page.byText('Avvisa', page.$('sheet')));
+  assert.deepEqual(page.requests.find(request => request.path === '/api/appointments/notify').body, { id: 10, kind: 'moved' });
+}));
+
+test('isola: il messaggio in arrivo si legge come testo, e toccandolo si apre la chat', () => withPage('#agenda', ({ path }) => (path.startsWith('/api/live') && path.includes('after') ? { status: 200, body: { cursor: '2.1.1', changed: false, bookings: [],
+  messages: [{ id: 2, chatId: '393331112233@c.us', clientName: null, direction: 'in', body: 'riesci *oggi*? <img src=x>', at: '2026-12-15T08:00:00Z' }] } } : undefined))(async page => {
+  await page.run('liveTick()');
+  assert.equal(page.$('talkText').textContent, 'riesci oggi? <img src=x>');
+  assert.equal(page.$('talkText').querySelector('img'), null);
+  assert.equal(page.$('talkWho').textContent, '333 111 2233');
+  assert.equal(page.document.querySelector('.layer.is-on').dataset.layer, 'talk');
+  await page.press(page.$('islandTalk'));
+  assert.equal(page.window.location.hash, '#messaggi/393331112233');
+}));
+test('isola: prenotazione nuova annunciata, richiesta da approvare con i suoi pulsanti', async () => {
+  for (const [status, layer, text] of [['confirmed', 'done', /Ada Po, oggi alle 09:30/], ['pending', 'ask', /Ada Po.*Chiede oggi alle 09:30: Manicure con Giulia Bianchi.*Va bene.*Non posso.*Dopo/]]) {
+    await withPage('#agenda', agendaWith([row({ status })], ({ path }) => (path.startsWith('/api/live') && path.includes('after') ? { status: 200, body: { cursor: '1.10.2', changed: true, messages: [],
+      bookings: [{ id: 10, clientName: 'Ada Po', professionalName: 'Giulia Bianchi', serviceNames: 'Manicure', startTime: VISIT.start_time, endTime: VISIT.end_time, status, at: VISIT.start_time }] } } : undefined)))(async page => {
+      await page.run('liveTick()');
+      const on = page.document.querySelector('.layer.is-on');
+      assert.equal(on.dataset.layer, layer);
+      assert.match(on.textContent, text);
+    });
+  }
 });

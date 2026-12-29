@@ -4,18 +4,26 @@ export function buildOnboardingStatus({state = {}, catalog = null, backup = {sta
   const steps = [];
   const add = (id,status,title,help,page = null) => steps.push({id,status,title,help,page});
   const db = state.dbOnline === true;
-  add('database',db ? 'done' : state.dbOnline === false ? 'attention' : 'unknown','Database locale',db ? 'PostgreSQL risponde al controllo del processo.' : 'Apri INSTALLA_UNA_VOLTA e usa la diagnostica. Non modificare o eliminare i volumi Docker.');
+  add('database',db ? 'done' : state.dbOnline === false ? 'attention' : 'unknown','Database',
+    db ? 'Risponde.' : 'Non risponde. Apri INSTALLA_SYNK e scegli Diagnostica. Non cancellare i volumi Docker: dentro c\'è l\'agenda.');
   const license = state.licenseStatus;
-  add('activation',license === 'valid' ? 'done' : license === 'invalid' || license === 'temporary_read_failure' ? 'attention' : 'unknown','Attivazione firmata',license === 'valid' ? 'Il processo ha verificato la licenza firmata e l\'HWID.' : 'Richiedi il controllo del file firmato al titolare. Non esiste un accesso anonimo senza attivazione.');
+  add('activation',license === 'valid' ? 'done' : license === 'invalid' || license === 'temporary_read_failure' ? 'attention' : 'unknown','Licenza',
+    license === 'valid' ? 'Valida per questo computer.' : 'Non è valida per questo computer. Chiedi un nuovo file di attivazione a chi ti ha installato synk.');
   const counts = catalog && ['services','professionals','assignments','opening_days','unassigned_services'].every(key => catalog[key] !== null && catalog[key] !== undefined && Number.isInteger(Number(catalog[key])) && Number(catalog[key]) >= 0);
   const configured = counts && Number(catalog.services) > 0 && Number(catalog.professionals) > 0 && Number(catalog.assignments) > 0 && Number(catalog.opening_days) > 0 && Number(catalog.unassigned_services) === 0;
-  add('catalog',!counts || !db ? 'unknown' : configured ? 'done' : 'todo','Team, trattamenti e orari',configured && db ? 'Esistono trattamenti attivi abilitati al team e almeno un giorno di apertura.' : 'Controlla Trattamenti e team e Orari e assenze. Ogni trattamento attivo deve avere almeno una persona abilitata.','catalog');
-  add('whatsapp',state.online === true ? 'done' : 'todo','Collega WhatsApp',state.online === true ? 'Il provider segnala la sessione pronta. Il collaudo di ricezione e invio resta necessario.' : 'Apri Conversazioni, poi sul telefono WhatsApp > Dispositivi collegati > Collega un dispositivo. Il QR resta riservato.','chats');
+  add('catalog',!counts || !db ? 'unknown' : configured ? 'done' : 'todo','Servizi, squadra e orari',
+    configured && db ? 'Ogni servizio ha almeno una persona che lo fa.' : 'In Attività servono almeno un servizio, una persona e un giorno di apertura. Ogni servizio deve avere qualcuno che lo fa.','catalog');
+  add('whatsapp',state.online === true ? 'done' : 'todo','WhatsApp',
+    state.online === true ? 'Collegato.' : 'Inquadra il codice con il telefono dell’attività: WhatsApp, Dispositivi collegati, Collega un dispositivo.','chats');
   const syncAt = typeof state.lastInboundSyncAt === 'number' ? state.lastInboundSyncAt : Date.parse(state.lastInboundSyncAt);
   const fresh = Number.isFinite(syncAt) && syncAt <= now && now - syncAt <= 6 * 60000;
   const synced = !calendarPaused && state.lastInboundSyncStatus === 'ok' && fresh;
-  add('calendar',calendarPaused ? 'attention' : synced ? 'done' : 'todo','Sincronizzazione Google Calendar',calendarPaused ? 'Prenotazioni sospese: serve riconciliazione tecnica. Non rimuovere il blocco per forzare l\'avvio.' : synced ? 'Una sincronizzazione entrante recente e riuscita. Creazione, modifica e annullamento richiedono comunque il collaudo.' : 'Prima collega WhatsApp; poi verifica la condivisione dei calendari con il service account e attendi una sincronizzazione riuscita.','overview');
-  add('backup',backup.status === 'recent' ? 'done' : ['stale','invalid','unavailable'].includes(backup.status) ? 'attention' : 'todo','Backup locale recente',backup.status === 'recent' ? 'Rilevato un file PostgreSQL recente. Non prova integrita completa, ripristino o presenza di una copia esterna cifrata.' : backup.status === 'stale' ? 'L\'ultimo file di backup ha piu di 36 ore. Lascia il PC acceso e verifica il servizio backup con il tecnico.' : 'Nessun backup recente utilizzabile rilevato. Controlla il servizio backup e pianifica una prova di ripristino.','settings');
+  add('calendar',calendarPaused ? 'attention' : synced ? 'done' : 'todo','Google Calendar',
+    calendarPaused ? 'L\'agenda è sospesa dopo un ripristino. La riattiva l\'assistenza.' : synced ? 'Lette le ultime modifiche. Per il collaudo crea, sposta e annulla un appuntamento di prova.' :
+      'Non riesco ancora a leggerlo. Controlla che ogni calendario sia condiviso con l\'indirizzo di synk, con il permesso di modificare gli eventi.','overview');
+  add('backup',backup.status === 'recent' ? 'done' : ['stale','invalid','unavailable'].includes(backup.status) ? 'attention' : 'todo','Copie di sicurezza',
+    backup.status === 'recent' ? 'C\'è una copia recente. Non prova che si riesca a ripristinare: fai una prova prima di aprire ai clienti.' : backup.status === 'stale' ? 'L\'ultima copia ha più di 36 ore. Lascia acceso il computer: si fa da sola.' :
+      'Ancora nessuna copia. La prima si crea da sola entro un giorno.','settings');
   const completed = steps.filter(step => step.status === 'done').length;
   return {schema:1,checkedAt:new Date(now).toISOString(),completed,total:steps.length,automaticChecksComplete:completed === steps.length,productionReady:false,
     nextStep:steps.find(step => step.status !== 'done')?.id || null,steps};

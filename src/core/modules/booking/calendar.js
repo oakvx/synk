@@ -119,7 +119,7 @@ async function cancelEventSafe(eventId, calendarId = null) {
   return false;
 }
 
-/** Minuti che il trattamento occupa in agenda: durata di quell'operatrice (o di listino) piu' la pausa dopo. */
+/** Minuti che il servizio occupa in agenda: durata di quell'operatrice (o di listino) piu' la pausa dopo. */
 function getServiceDurationForPro(serviceName, proId) {
   const runtime = config?.services?.[serviceName] || {};
   const catalog = cfgServiceItem(serviceName) || {};

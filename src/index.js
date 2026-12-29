@@ -11,6 +11,7 @@ import { startAdminServer } from './services/admin-server.js';
 import { createWhatsAppClient } from './services/whatsapp-provider.js';
 import { createWhatsAppSupervisor } from './services/whatsapp-supervisor.js';
 import { createInboundHandler } from './services/inbound-messages.js';
+import { markOnline, recoverMissedMessages } from './services/missed-messages.js';
 import { createMessageDispatcher } from './services/message-dispatcher.js';
 import { createPersistentMessageInbox } from './services/message-inbox.js';
 import { createMultiBookingConversation } from './services/multi-booking-chat.js';
@@ -252,12 +253,17 @@ async function main() {
   supervisor = createWhatsAppSupervisor({
     status, logger: log,
     createClient: ({ onFatal }) => createWhatsAppClient({ status, logger: log, onFatal }),
-    onReady: async () => {
+    onReady: async client => {
       if (!(await checkLicense()) || closing) return;
       accepting = true;
       status.whatsappError = null;
       actions.sendText = whatsapp.sendText;
       log('info', 'WhatsApp pronto');
+      try {
+        const missed = await recoverMissedMessages({ db, client });
+        if (missed) { count('whatsapp_messages_recovered', missed); log('info', 'whatsapp_missed_messages', { count: missed }); }
+        await markOnline(db);
+      } catch (error) { log('warn', 'whatsapp_missed_messages_failed', code(error)); }
     },
     onDown: () => { accepting = false; actions.sendText = null; },
     onMessage: message => {
@@ -276,6 +282,7 @@ async function main() {
   });
 
   // ---- Messaggi automatici: solo a WhatsApp collegato e agenda attiva ----
+  every(MINUTE, 'whatsapp_last_online', () => markOnline(db), { when: () => status.online && accepting });
   every(15 * SECOND, 'whatsapp_state', () => supervisor.client()?.getState(), { when: () => status.online });
   every(5 * MINUTE, 'reminder_day_before', () => core.remind24hTick(sendText, { batchLimit: 200 }),
     { when: () => canMessage() && process.env.REMINDER_DAY_BEFORE !== '0' });

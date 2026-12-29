@@ -413,3 +413,19 @@ test('a browser whose launch finishes after shutdown is closed again and never b
   await tick(); await f.client.destroy(); await rejected; launch.resolve(); await tick();
   assert.equal(f.native.browserOpen, false); assert.ok(f.native.destroyCalls >= 2); assert.equal(f.status.online, false);
 });
+
+test('messages received while the PC was off are replayed once, oldest first, never old chats or groups', async t => {
+  const { native, client, start } = fixture(t);
+  await start();
+  const seen = []; client.onMessage(item => seen.push(item.body));
+  const at = hours => Math.floor(Date.now() / 1000) - hours * 3600;
+  const old = (id, hours, extra = {}) => message(id, { body: id, timestamp: at(hours), ...extra });
+  const chat = (messages, extra = {}) => ({ isGroup: false, unreadCount: messages.length, timestamp: Math.max(...messages.map(m => m.timestamp)), limits: [],
+    async fetchMessages({ limit }) { this.limits.push(limit); return messages.slice(-limit); }, ...extra });
+  native.getChats = async () => [
+    chat([old('ore-2', 2)]), chat([old('ore-9', 9), old('ore-8', 8), old('mio', 7, { fromMe: true, id: { _serialized: 'mio', fromMe: true } })]),
+    chat([old('letto', 3)], { unreadCount: 0 }), chat([old('gruppo', 3)], { isGroup: true }), chat([old('settimana-scorsa', 170)])];
+  assert.equal(await client.replayUnread({ since: Date.now() - 12 * 3600_000 }), 3);
+  await tick(); await tick(); await tick();
+  assert.deepEqual(seen, ['ore-9', 'ore-8', 'ore-2']);
+});

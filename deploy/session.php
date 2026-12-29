@@ -82,7 +82,9 @@ function synk_login_allowed(bool $recordFailure = false): bool {
 function synk_login_page(bool $failed = false): never {
     header('Content-Type: text/html; charset=utf-8');
     $csrf = htmlspecialchars((string)$_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
-    $error = $failed ? '<p class="error" role="alert">Accesso non riuscito. Dopo 5 tentativi attendere 10 minuti.</p>' : '';
-    echo '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accedi · synk</title><link rel="icon" href="/assets/logo.svg"><link rel="stylesheet" href="/dashboard/assets/app.css"></head><body class="login-page"><main class="login-card"><img src="/assets/logo.svg" alt="" width="48" height="48"><p class="eyebrow">IL TUO SALONE, IN SINTONIA</p><h1>Benvenuta in synk</h1><p>Accedi al pannello locale del salone.</p>' . $error . '<form method="post" action="/"><input type="hidden" name="csrf" value="' . $csrf . '"><label for="password">Password dashboard</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button type="submit">Accedi al salone</button></form><small>Accesso riservato · prerelease di collaudo</small></main></body></html>';
+    $error = $failed ? '<p class="error" role="alert">Password sbagliata. Dopo 5 tentativi si aspettano 10 minuti.</p>' : '';
+    echo '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accedi · synk</title><link rel="icon" href="/assets/logo.svg"><script src="/dashboard/assets/theme.js"></script><link rel="stylesheet" href="/dashboard/assets/app.css"></head>'
+        . '<body class="login"><h1 class="visually-hidden">Accedi a synk</h1><img src="/assets/synk.svg" alt="synk" width="480" height="205"><form method="post" action="/"><input type="hidden" name="csrf" value="' . $csrf . '">' . $error
+        . '<label for="password" class="visually-hidden">Password</label><div class="pill"><input id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" required maxlength="256" autofocus><button type="submit">Entra</button></div></form></body></html>';
     exit;
 }

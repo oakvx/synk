@@ -54,53 +54,18 @@ export function createModule(dependencies) {
     }
   }
 
-  // Timeout automatico (anti-incastro): se l'utente sparisce, resetta lo stato
-  if (!__isReenter) try {
+  // Su WhatsApp si risponde anche dopo ore: la richiesta resta aperta mezza giornata. Il posto no:
+  // prima di prenotare si ricontrolla sempre. Passato quel tempo il messaggio vale come nuovo.
+  if (!__isReenter) {
     ensureContext(state);
-    const MAX_IDLE_MIN = Number(process.env.FLOW_IDLE_RESET_MIN || 15);
-    const MAX_IDLE = Math.max(5, MAX_IDLE_MIN) * 60 * 1000;
-
-    const lastAt = Number(state.context.lastMessageAt || 0) || 0;
-    const inFlow = !!(state.step && state.step !== "collect");
-
-    if (inFlow && lastAt && Date.now() - lastAt > MAX_IDLE) {
-      try {
-        pending.delete(chatId);
-      } catch (err) {
-        log("warn", "[CATCH] Errore ignorato", {
-          error: String(err)
-        }); //  FIX Bug #17
-      }
-      try {
-        __dateParsingLocks.delete(chatId);
-      } catch { }
-      try {
-        releaseSoftHoldByChat?.(chatId);
-      } catch (err) {
-        log("warn", "[CATCH] Errore ignorato", {
-          error: String(err)
-        }); //  FIX Bug #17
-      }
-
-      // Riparti pulito
+    const maxIdle = Math.max(5, Number(process.env.FLOW_IDLE_RESET_MIN || 12 * 60)) * 60_000;
+    const lastAt = Number(state.context.lastMessageAt || 0);
+    if (state.step && state.step !== "collect" && lastAt && Date.now() - lastAt > maxIdle) {
+      pending.delete(chatId);
+      __dateParsingLocks.delete(chatId);
+      releaseSoftHoldByChat(chatId);
       state = getState(chatId);
-      ensureContext(state);
-      state.step = "collect";
-      pending.set(chatId, state);
-
-      await reply(
-        client,
-        chatId,
-        "Ho messo da parte la richiesta precedente perché è passato un po’ di tempo. Vuoi *prenotare* o *modificare*?", {
-        noFooter: true
-      }
-      );
-      return { stopped: true, state };
     }
-  } catch (err) {
-    log("warn", "[CATCH] Errore ignorato", {
-      error: String(err)
-    }); //  FIX Bug #17
   }
 
   // Tracking leggero per capire se l'utente è bloccato nello stesso step (per suggerimenti)

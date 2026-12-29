@@ -97,7 +97,7 @@ test('entrypoint keeps signed activation before provider creation and rechecks i
   const source=Buffer.from(files['src/index.js']).toString('utf8');
   assert.ok(source.indexOf('await ensureLicense();')<source.indexOf('createWhatsAppClient({'));
   // Nessun messaggio prima della licenza ricontrollata a sessione pronta
-  assert.match(source,/onReady: async \(\) => \{\s*if \(!\(await checkLicense\(\)\) \|\| closing\) return;\s*accepting = true;/);
+  assert.match(source,/onReady: async client => \{\s*if \(!\(await checkLicense\(\)\) \|\| closing\) return;\s*accepting = true;/);
   assert.match(source,/if \(closing \|\| !accepting\) return;/);
   assert.ok(source.indexOf('supervisor?.beginShutdown();')<source.indexOf('Promise.allSettled([...inflight])'));
   assert.match(Buffer.from(files['compose.yaml']).toString('utf8'),/stop_grace_period: 30s/);

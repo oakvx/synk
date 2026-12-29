@@ -77,7 +77,7 @@ async function fetchSlots({ service = null, day, duration = null, professional =
   const google = await GCAL.busyByCalendar(date, [...pros, salonCalendar]);
   const own = ignoreBooking ? [Date.parse(ignoreBooking.startTime), Date.parse(ignoreBooking.endTime)] : null;
   const stepMin = Math.min(120, Math.max(5, Number(process.env.SLOT_STEP_MINUTES) || 30));
-  // Una durata diversa da quella di listino e' un blocco gia' deciso (piu' trattamenti insieme).
+  // Una durata diversa da quella di listino e' un blocco gia' deciso (piu' servizi insieme).
   const generic = service ? [cfgServiceDuration(service), getServiceDurationForPro(service, null)] : [];
   const fixed = Number(duration) > 0 && !generic.includes(Number(duration)) ? Number(duration) : null;
 

@@ -224,7 +224,7 @@ test('prezzi, orari, indirizzo e persona', async () => {
   assert.match(await p.say('che orari fate?'), /Lunedì/);
   assert.match(await p.say('a che ora chiudete il sabato?'), /13:00/);
   assert.match(await p.say('dove siete?'), /Via Prova 1/);
-  assert.match(await p.say('posso parlare con una persona?'), /avvisato il salone/);
+  assert.match(await p.say('posso parlare con una persona?'), /Ho avvisato/);
   assert.equal(await p.say('ci sei?'), '', 'il bot tace');
   assert.equal((await salon.db.query('SELECT requested_by_client FROM chat_handoffs')).rows[0].requested_by_client, true);
 });
@@ -428,8 +428,137 @@ test('durata per operatrice e pausa di pulizia contano negli orari e in agenda',
   }
 });
 
+test('lista d’attesa: "sì" al posto liberato avvia la prenotazione di quel posto', async () => {
+  const { addToWaitlist, offerVerifiedSlot, listWaitlist } = await import('../../src/services/waitlist/waitlist.js');
+  const id = async (table, column, name) => Number((await salon.db.query(`SELECT ${column}_id AS id FROM public.${table} WHERE ${column === 'service' ? 'service' : 'full'}_name=$1`, [name])).rows[0].id);
+  const [service, giulia] = [await id('services', 'service', 'Manicure'), await id('professionals', 'professional', 'Giulia Bianchi')];
+  const p = salon.person();
+  const { italianHoliday } = await import('../../src/core/util/italian-holidays.js');
+  // Le scadenze le controlla PostgreSQL con l'orologio vero: per una volta lo usa anche il bot
+  salon.setTime(new Date(performance.timeOrigin + performance.now()));
+  const slot = new Date(Date.now() + 20 * 86_400_000); slot.setHours(10, 0, 0, 0);
+  while ([0, 6].includes(slot.getDay()) || italianHoliday(slot.toISOString().slice(0, 10))) slot.setDate(slot.getDate() + 1);
+  await addToWaitlist(salon.db, { chatId: p.chatId, consent: true, serviceId: service, earliestAt: new Date(slot - 86_400_000), latestAt: new Date(+slot + 86_400_000) });
+  assert.equal((await listWaitlist(salon.db)).length, 1);
+  await offerVerifiedSlot({ db: salon.db, start: slot.toISOString(), end: new Date(+slot + 1_800_000).toISOString(), professionalId: giulia, serviceId: service,
+    verifyAvailability: async () => true, notify: salon.send });
+  assert.match(salon.outbox.at(-1).body, /Si è liberato un posto per \*Manicure\*[\s\S]*alle 10:00/);
+  assert.match(await p.say('sì grazie'), /nome e cognome/i);
+  assert.match(await p.say('Ada Po'), /Manicure[\s\S]*alle 10:00/);
+  assert.equal((await listWaitlist(salon.db)).length, 0);
+});
+
+test('ogni messaggio della cliente resta leggibile in dashboard, anche con il bot in pausa', async () => {
+  const { listMessages, listChats } = await import('../../src/services/salon-operations.js');
+  const p = salon.person();
+  await p.say('dove siete?', 'vorrei parlare con una persona', 'è per un matrimonio, siamo in sei', 'taglio e piega domani alle 10');
+  const incoming = (await listMessages(salon.db, p.chatId)).filter(m => m.direction === 'in').map(m => m.body);
+  assert.deepEqual(incoming, ['dove siete?', 'vorrei parlare con una persona', 'è per un matrimonio, siamo in sei', 'taglio e piega domani alle 10']);
+  const chat = (await listChats(salon.db)).find(row => row.chatId === p.chatId);
+  assert.equal(chat.wantsHuman, true);
+  assert.equal(chat.preview, 'taglio e piega domani alle 10');
+});
+
+test('si può rispondere dopo ore: la prenotazione riprende da dove era', async () => {
+  const p = salon.person();
+  await p.say('piega giovedì 7 gennaio alle 10');
+  salon.tick(3 * 3_600_000);
+  assert.match(await p.say('Ada Po'), /Riepilogo[\s\S]*7 gennaio alle 10:00/);
+  await p.say('si');
+  assert.match((await booked())[0], /^2027-01-07 10:00/);
+});
+
+test('se intanto il posto è andato lo dice e propone gli altri', async () => {
+  const slow = salon.person();
+  await slow.say('manicure con Marta giovedì 7 gennaio alle 10', 'Lea Lenta');
+  salon.tick(2 * 3_600_000);
+  await salon.person().say('manicure con Marta giovedì 7 gennaio alle 10', 'Eva Svelta', 'si');
+  assert.match(await slow.say('si'), /appena preso[\s\S]*orari liberi/);
+  assert.equal((await booked()).length, 1);
+});
+
+test('il giorno dopo si riparte, ma il nuovo messaggio non va perso', async () => {
+  const p = salon.person();
+  await p.say('piega giovedì 7 gennaio alle 10');
+  salon.tick(20 * 3_600_000);
+  assert.match(await p.say('manicure venerdì 8 gennaio alle 11'), /nome e cognome/i);
+  assert.match(await p.say('Ada Po'), /Manicure[\s\S]*8 gennaio alle 11:00/);
+});
+
 test('i messaggi non hanno doppi spazi né righe che iniziano con uno spazio', async () => {
   const p = salon.person();
   await p.say('ciao', 'aiuto', 'prenota', 'manicure', 'Lea Riva', '12 gennaio', '10', 'sì', 'modifica', '6', 'info');
   for (const { body } of salon.outbox) assert.doesNotMatch(body, /(^|\n) |\S {2,}/, body);
+});
+
+/** La dashboard vista dal bot: stessa API, stesso database, WhatsApp finto. */
+async function openPanel() {
+  const { createAdminApp } = await import('../../src/services/admin-server.js');
+  const token = 'x'.repeat(40);
+  const state = { dbPool: salon.db, online: true };
+  const server = createAdminApp(state, { sendText: salon.client.sendText }, { token }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const call = async (path, body) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: body ? 'POST' : 'GET',
+      headers: { 'X-Admin-Token': token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: response.status, ...await response.json() };
+  };
+  return { state, call, close: () => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }) };
+}
+
+test('con l’approvazione accesa il posto è tenuto, e il cliente sa che manca un sì', async t => {
+  process.env.BOOKING_APPROVAL = '1';
+  const panel = await openPanel();
+  t.after(async () => { delete process.env.BOOKING_APPROVAL; await panel.close(); });
+  const p = salon.person();
+  const answer = await p.say('vorrei un taglio martedì alle 15', 'Anna Neri', 'sì');
+  assert.match(answer, /Richiesta segnata/);
+  assert.doesNotMatch(answer, /Prenotazione confermata|Ci trovi/);
+  assert.deepEqual(await booked(), ['2027-01-05 15:00 Taglio donna Giulia pending']);
+  assert.match(await p.say('quando ho l’appuntamento?'), /da confermare/);
+  assert.match(await salon.person().say('vorrei un taglio martedì 5 gennaio alle 15'), /Alle 15:00|occupat|liberi|preso/i, 'il posto non si propone a un altro');
+
+  const [{ id }] = await salon.appointments();
+  assert.equal((await panel.call('/api/appointments/notify', { id: Number(id), kind: 'accepted' })).status, 409, 'non si dice "confermato" se non lo è');
+  await salon.db.query("UPDATE appointments SET status='confirmed' WHERE appointment_id=$1", [id]);
+  assert.deepEqual(await panel.call('/api/appointments/notify', { id: Number(id), kind: 'accepted' }), { status: 200, ok: true, recorded: true });
+  assert.equal(salon.outbox.at(-1).to, p.chatId);
+  assert.match(salon.outbox.at(-1).body, /Ciao Anna, è confermato: ti aspettiamo \*martedì 5 gennaio alle 15:00\* per Taglio donna con Giulia Bianchi/);
+  await salon.db.query("UPDATE appointments SET status='cancelled' WHERE appointment_id=$1", [id]);
+  await panel.call('/api/appointments/notify', { id: Number(id), kind: 'declined' });
+  assert.match(salon.outbox.at(-1).body, /non riusciamo a tenere/);
+  panel.state.online = false;
+  assert.equal((await panel.call('/api/appointments/notify', { id: Number(id), kind: 'cancelled' })).error, 'client_not_ready');
+});
+
+test('approvazione anche per più servizi insieme, e nessun promemoria finché non è confermato', async t => {
+  process.env.BOOKING_APPROVAL = '1';
+  t.after(() => { delete process.env.BOOKING_APPROVAL; });
+  const p = salon.person();
+  assert.match(await p.say('vorrei taglio e piega martedì alle 15', 'Eva Blu', 'sì'), /Richiesta segnata/);
+  assert.deepEqual(await booked(), ['2027-01-05 15:00 Taglio donna + Piega Giulia pending']);
+  salon.setTime(new Date(2027, 0, 4, 15, 30));
+  await salon.refresh();
+  assert.equal(await salon.core.remind24hTick(salon.send), 0);
+  await salon.db.query("UPDATE appointments SET status='confirmed'");
+  await salon.refresh();
+  assert.equal(await salon.core.remind24hTick(salon.send), 1);
+});
+
+test('il flusso dal vivo porta solo le novità: messaggi in ordine, prenotazioni, agenda cambiata', async t => {
+  const panel = await openPanel();
+  t.after(() => panel.close());
+  const start = await panel.call('/api/live');
+  assert.deepEqual([start.messages, start.bookings, start.changed], [[], [], false]);
+  const p = salon.person();
+  await p.say('vorrei un taglio martedì alle 15', 'Anna Neri', 'sì');
+  const news = await panel.call(`/api/live?after=${start.cursor}`);
+  assert.equal(news.changed, true);
+  assert.deepEqual(news.bookings.map(b => [b.clientName, b.professionalName, b.serviceNames, b.status]), [['Anna Neri', 'Giulia Bianchi', 'Taglio donna', 'confirmed']]);
+  assert.equal(news.messages.at(-1).clientName, 'Anna Neri');
+  assert.match(news.messages.at(-1).body, /Prenotazione confermata/);
+  assert.deepEqual(news.messages.filter(m => m.direction === 'in').map(m => m.body), ['vorrei un taglio martedì alle 15', 'Anna Neri', 'sì']);
+  const quiet = await panel.call(`/api/live?after=${news.cursor}`);
+  assert.deepEqual([quiet.messages, quiet.bookings, quiet.changed, quiet.cursor], [[], [], false, news.cursor]);
+  assert.equal((await panel.call('/api/live?after=1;drop')).status, 400);
 });

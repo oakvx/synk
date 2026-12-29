@@ -1,12 +1,25 @@
-# synk 1.2 RC6 - protocollo di collaudo (non eseguito su Windows reale)
+# synk 1.3 RC1 - protocollo di collaudo (non eseguito su Windows reale)
 
-La ricostruzione RC6 richiede una nuova verifica completa. I test automatici
-sono descritti nel report storico `docs/history/REPORT_RICOSTRUZIONE_RC6.md` e non attestano il collaudo reale.
+I test automatici provano bot, agenda e dashboard contro PostgreSQL vero, con Google e WhatsApp
+simulati. Non attestano il collaudo reale, che resta tutto da fare con questa lista.
 **La firma di questa checklist richiede un PC di prova con i calendari e la sessione
 WhatsApp del salone.** Non usare dati reali prima di completarla.
 
-## Ricostruzione RC6 (obbligatorio)
-- [ ] Verificare con il tecnico la nuova dashboard: nessuna parita presunta con i file persi.
+## Novità 1.3 (obbligatorio)
+- [ ] Accesso alla dashboard da Chrome ed Edge sul PC dell'attività.
+- [ ] Prenotare da un telefono vero: "vorrei una piega sabato alle 10", nome, riepilogo, "sì". L'appuntamento compare in Agenda e nel calendario Google di chi lavora.
+- [ ] Dallo stesso telefono: spostare, poi disdire. Google si aggiorna entro un minuto.
+- [ ] Scrivere "vorrei parlare con una persona": in Messaggi compare "Chiede di te", il bot tace, i messaggi successivi si leggono.
+- [ ] Spegnere il PC, mandare due messaggi, riaccendere: il bot risponde a quelli non letti e a nessuna chat più vecchia.
+- [ ] Staccare WhatsApp dal telefono: dashboard e Google continuano, compare il codice da inquadrare senza riavviare nulla.
+- [ ] Un impegno messo a mano su Google sparisce dagli orari proposti entro un minuto.
+- [ ] Tenere aperta l'Agenda mentre un telefono vero prenota: l'isola mostra i messaggi e il foglietto arriva al suo posto entro pochi secondi.
+- [ ] Accendere "chiedi a me": la prenotazione arriva gialla, "Va bene" e "Non posso" fanno partire il messaggio giusto.
+- [ ] Spostare e disdire dalla dashboard con avviso: il cliente riceve il nuovo orario o la disdetta.
+- [ ] Mettere un cliente in lista d'attesa, annullare un appuntamento compatibile, rispondere "sì" alla proposta.
+- [ ] Promemoria del giorno prima e del giorno stesso: arrivano una volta sola e mai di notte.
+
+## Dashboard e runtime (obbligatorio)
 - [ ] Login/logout, scadenza sessione, token CSRF e accesso negato ai file interni.
 - [ ] Servizi/operatrici/abilitazioni, ordine servizi e buffer per operatrice modificati dalla dashboard.
 - [ ] Una risposta incerta/non disponibile non mostra un salvataggio riuscito; nessun fallback localStorage.
@@ -23,7 +36,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 
 ## Percorso guidato plug-and-play (obbligatorio sul PC destinatario)
 - [ ] Estrarre tutto lo ZIP e usare una cartella locale fissa, non condivisa/cloud; provare percorsi con spazi e caratteri italiani.
-- [ ] INSTALLA_SYNK + Invio: team, trattamenti, orari e tre file privati senza modificare JSON o installare Node/PHP sul PC.
+- [ ] INSTALLA_SYNK + Invio: team, servizi, orari e tre file privati senza modificare JSON o installare Node/PHP sul PC.
 - [ ] Docker assente/spento/lento, contesto remoto e motore Windows producono un'indicazione utile, non un deploy su un host diverso.
 - [ ] File/licenza/HWID errati bloccano prima di migrazioni/QR; nessun contenuto sensibile nei messaggi di errore.
 - [ ] Annullare e riprendere: niente sovrascritture di credenziali o password PostgreSQL esistenti.
@@ -42,7 +55,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Le ore 02:30 del 29 marzo 2026 (inesistente) e 25 ottobre 2026 (ambigua) devono essere respinte, non spostate automaticamente.
 - [ ] Inserire in Google Calendar un evento **intera giornata**; verificare che blocchi anche gli slot nelle prime due ore del giorno.
 - [ ] Verificare che l'outbox crei gli eventi nel `calendar_id` assegnato al job, non sempre nel calendario predefinito.
-- [ ] Una prenotazione multipla WhatsApp e una proposta lista d'attesa devono essere rifiutate se il calendario generale è occupato anche quando quello dell'operatrice è libero.
+- [ ] Una prenotazione multipla WhatsApp e una proposta lista d'attesa devono essere rifiutate se il calendario generale è occupato anche quando quello di chi lavora è libero.
 - [ ] Provare agenda “futuri/passati” nelle ore a cavallo della mezzanotte locale.
 
 ## Regressioni RC5 (da verificare sul PC di prova)
@@ -55,7 +68,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Le proposte della lista d'attesa con timestamp non validi o intervalli maggiori di 16 ore vengono scartate senza interrogare PostgreSQL.
 
 ## Prenotazioni / doppie prenotazioni
-- [ ] Creare una nuova cliente senza appuntamenti precedenti, prenotare un trattamento, verificare una sola scheda cliente e un solo evento Google.
+- [ ] Creare una nuova cliente senza appuntamenti precedenti, prenotare un servizio, verificare una sola scheda cliente e un solo evento Google.
 - [ ] Indurre un errore Calendar e verificare che le vecchie viste non mostrino una prenotazione fittizia: endpoint legacy HTTP 410 e nessun nuovo dato locale.
 - [ ] Confrontare le eventuali prenotazioni salvate nel browser dalla vecchia versione prima di abbandonare i dati legacy.
 - [ ] Su almeno due calendari (operatrice + salone) inserire un evento esterno manuale; testare che la dashboard rifiuti uno slot in conflitto (HTTP 409).
@@ -63,8 +76,8 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Verificare Google Calendar creato, modificato, annullato e nessun doppione dopo riavvio durante l'outbox.
 - [ ] Testare eventi ricorrenti, giornate intere, appuntamenti fuori orario, ferie, pause e cambio operatrice.
 - [ ] Testare due salvataggi contemporanei per lo stesso slot: il vincolo PG blocca uno dei due.
-- [ ] Testare trattamento di 45' + buffer 15', modifica durata per singola operatrice, 2-6 servizi e ordine servizi.
-- [ ] Verificare sincronizzazione *entrante* Google, conflitti e approvazione umana in Centro operativo.
+- [ ] Testare servizio di 45' + buffer 15', modifica durata per singola operatrice, 2-6 servizi e ordine servizi.
+- [ ] Verificare sincronizzazione *entrante* Google, conflitti e approvazione umana in Impostazioni, Da controllare.
 - [ ] Verificare promemoria, ora legale/solare e idempotenza dopo riavvio.
 
 ## WhatsApp e AI
@@ -76,9 +89,8 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Invio incerto: nessun duplicato da retry automatico; dashboard segnala l'incertezza e non cancella il testo.
 - [ ] QR in dashboard, riconnessione, scadenza sessione, avvio da PC acceso dopo spegnimento.
 - [ ] Intervento umano: bot tace soltanto per la conversazione in carico, poi torna attivo.
-- [ ] Per default `MULTI_BOOKING_WHATSAPP_ENABLED=0`: il bot singolo rimane utilizzabile.
-- [ ] In collaudo abilitarlo e provare sia `/multi` sia una richiesta naturale con due trattamenti nominati.
-- [ ] Provare timeout, rifiuto consenso, orario già occupato, nome errato, disconnessione provider e richiesta doppia concorrente.
+- [ ] "Taglio e piega" insieme: un solo appuntamento, una sola persona, durata sommata.
+- [ ] Provare risposte dopo ore, orario già occupato, nome errato, disconnessione provider e richiesta doppia concorrente.
 - [ ] Ollama opzionale: modelli disponibili, classificatore separato, fallback se Ollama non risponde.
 
 ## Backup e ripristino
@@ -91,7 +103,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 
 ## Privacy e notifiche
 - [ ] `privacy` mostra l'informativa specifica del salone; `cancella dati` elimina chat locale e crea una richiesta di revisione.
-- [ ] Completare revisione esterna e chiudere la richiesta dal Centro operativo; verificare la conservazione dati obbligatori.
+- [ ] Completare revisione esterna e chiudere la richiesta da Impostazioni, Da controllare; verificare la conservazione dati obbligatori.
 - [ ] Verificare eliminazione chat oltre CHAT_RETENTION_DAYS e nessuna cancellazione automatica di prenotazioni.
 - [ ] Provare notifiche locali e, solo con opt-in, email SMTP senza nominativi o numeri clienti.
 - [ ] Accertare che PC spento significhi NESSUNA notifica esterna automatica (limite architetturale dichiarato).

@@ -147,7 +147,7 @@ async function handleNumericReply(client, chatId, textRaw, tools = {}) {
 
     let n = parseListIndex(msg, list.length);
 
-    // Permetti selezione anche scrivendo il trattamento (es. "ceretta", "ceretta alle 09", "alle 18")
+    // Permetti selezione anche scrivendo il servizio (es. "ceretta", "ceretta alle 09", "alle 18")
     if (!Number.isFinite(n) || n < 1 || n > list.length) {
       const m =
         typeof pickBookingMatchFromFreeText === "function" ?
@@ -232,7 +232,7 @@ Scrivi il numero (1-${list.length}).`
         return reply(
           client,
           chatId,
-          `Scegli un numero valido (1-${list.length}).\n\n${renderEditBookingList(list)}\n\nTip: puoi anche scrivere il trattamento (es. "ceretta") o la data (es. "30 dicembre").\nComandi: annulla`
+          `Scegli un numero valido (1-${list.length}).\n\n${renderEditBookingList(list)}\n\nTip: puoi anche scrivere il servizio (es. "ceretta") o la data (es. "30 dicembre").\nComandi: annulla`
         );
       }
     }
@@ -843,7 +843,7 @@ Scrivi il numero (1-${list.length}).`
       booking.serviceName ||
       booking.serviceLabel ||
       booking.service ||
-      "questo trattamento";
+      "questo servizio";
 
     const svcProsNorm = svcPros
       .map((x) => (typeof x === "string" ? x : (x && (x.email || x.name)) || ""))
@@ -954,7 +954,7 @@ Scrivi il numero (1-${list.length}).`
       }
       if (!updated) {
         return reply(client, chatId,
-          'Non sono riuscito a registrare la cancellazione. L’appuntamento resta attivo: contatta il salone.');
+          'Non sono riuscito a registrare la cancellazione. L’appuntamento resta attivo: contattaci direttamente.');
       }
       let gcalOk = false;
       try {
@@ -1300,7 +1300,7 @@ Scrivi il numero (1-${list.length}).`
   // === Prompt “scegli servizio” (lista da config)
   function askService(stateIn, chatId) {
     const svcs = cfgServices();
-    if (!svcs.length) return "Quale trattamento desideri prenotare?";
+    if (!svcs.length) return "Quale servizio desideri prenotare?";
 
     const st = stateIn || getState(chatId);
     st.ui = st.ui || {};
@@ -1309,7 +1309,7 @@ Scrivi il numero (1-${list.length}).`
     st.collected.svcOptions = svcs; // <-- AGGIUNGI QUESTA RIGA
     pending.set(chatId, st);
 
-    return `Quale trattamento desideri prenotare?\n${svcs
+    return `Quale servizio desideri prenotare?\n${svcs
       .map((s, i) => `${i + 1}) ${s}`)
       .join("\n")}\n(1-${svcs.length})`;
   }

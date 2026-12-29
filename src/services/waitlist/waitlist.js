@@ -11,12 +11,12 @@ export async function addToWaitlist(db,{chatId,earliestAt,latestAt,professionalI
  const valid=validateWaitlistRequest({chatId,earliestAt,latestAt,consent});
  const svc=Number(serviceId),pro=professionalId==null||professionalId===''?null:Number(professionalId);
  if(!Number.isSafeInteger(svc)||svc<1 || (pro!==null&&(!Number.isSafeInteger(pro)||pro<1)))
-  throw new Error('Trattamento obbligatorio e operatrice valida');
+  throw new Error('Servizio obbligatorio e persona valida');
  const check=await db.query('SELECT service_id FROM public.services WHERE service_id=$1 AND is_active=true',[svc]);
- if(!check.rows.length)throw new Error('Trattamento inesistente o disattivato');
+ if(!check.rows.length)throw new Error('Servizio inesistente o disattivato');
  if(pro!==null){
   const linked=await db.query('SELECT 1 FROM public.professional_services WHERE service_id=$1 AND professional_id=$2',[svc,pro]);
-  if(!linked.rows.length)throw new Error('Operatrice non abilitata per questo trattamento');
+  if(!linked.rows.length)throw new Error('Persona non abilitata per questo servizio');
  }
  const expiry=new Date(Math.min(Date.now()+30*86_400_000,Date.parse(valid.until))).toISOString();
  const result=await db.query(`INSERT INTO public.waitlist_requests
@@ -58,7 +58,9 @@ export async function offerVerifiedSlot({ db, start, end, professionalId, servic
       WHERE request_id=$1 AND status='offered'`,[candidate.request_id]);
     return {offered:0};
   }
-  await notify(candidate.chat_id, `Si è liberato un orario: ${new Date(start).toLocaleString('it-IT',{timeZone:'Europe/Rome'})}. Rispondi per verificarne la disponibilità. L'orario non è riservato.`);
+  const service=(await db.query('SELECT service_name FROM public.services WHERE service_id=$1',[serviceId])).rows?.[0]?.service_name;
+  await notify(candidate.chat_id, `Si è liberato un posto${service?` per *${service}*`:''}: *${salonDate(start)}*.\n\n`+
+    'Lo vuoi? Rispondi *sì* entro 15 minuti. Finché non confermi il posto non è riservato.');
  } catch(error) {
   // Do not leave the request stuck as 'offered' on failed DB/send actions.
   // Preserve the offer record: in an ambiguous send we must not resend blindly.
@@ -67,6 +69,32 @@ export async function offerVerifiedSlot({ db, start, end, professionalId, servic
   throw error;
  }
  return {offered:1};
+}
+/** "martedì 5 gennaio alle 10:00" */
+function salonDate(value) {
+ const part=options=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',...options}).format(new Date(value));
+ return `${part({weekday:'long',day:'numeric',month:'long'})} alle ${part({hour:'2-digit',minute:'2-digit'})}`;
+}
+/** Chi risponde "sì" a una proposta ancora valida: restituisce la richiesta da passare al bot, o null. */
+export async function takeWaitlistOffer(db,chatId) {
+ const result=await db.query(`UPDATE public.waitlist_requests w SET status='accepted'
+  FROM public.waitlist_offers o, public.services s
+  WHERE w.chat_id=$1 AND w.status='offered' AND o.request_id=w.request_id AND o.expires_at>now() AND o.start_time>now()
+   AND s.service_id=w.service_id RETURNING s.service_name,o.start_time`,[chatId]);
+ const offer=result.rows[0];
+ if(!offer)return null;
+ const date=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',day:'numeric',month:'numeric',year:'numeric'}).format(offer.start_time);
+ const time=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'}).format(offer.start_time);
+ return `${offer.service_name} ${date} alle ${time}`;
+}
+/** Richieste aperte, per la dashboard. */
+export async function listWaitlist(db) {
+ const result=await db.query(`SELECT w.request_id,w.chat_id,w.status,w.earliest_at,w.latest_at,w.expires_at,s.service_name,p.full_name AS professional_name,
+   (SELECT c.full_name FROM public.client_contacts k JOIN public.clients c USING(client_id)
+     WHERE k.type='whatsapp_chat' AND k.value=w.chat_id LIMIT 1) AS client_name
+  FROM public.waitlist_requests w LEFT JOIN public.services s USING(service_id) LEFT JOIN public.professionals p ON p.professional_id=w.professional_id
+  WHERE w.status IN ('active','offered') AND w.expires_at>now() ORDER BY w.earliest_at,w.request_id LIMIT 200`);
+ return result.rows;
 }
 export async function pruneWaitlist(db) {
  // A 15-minute offer is not a permanent withdrawal from the waiting list.

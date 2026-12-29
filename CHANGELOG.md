@@ -1,6 +1,40 @@
 # Changelog
 
-## Non rilasciato
+## 1.3.0-rc.1 (29 dicembre 2026)
+
+### Dashboard e marchio
+- Interfaccia nuova: un'isola in alto fa da menu, mostra i messaggi mentre arrivano e annuncia le prenotazioni; il foglietto vola al suo posto in agenda. A sinistra lo spillone dei lavori finiti.
+- Agenda del giorno con una colonna per persona, settimana, clienti, lista d'attesa, servizi, squadra, orari, ferie, impostazioni. Versione scura e telefono.
+- Marchio rifatto da zero: lo spillone da banco dei foglietti. Tutto si rigenera con `node docs/brand/build.mjs --images`.
+- synk non è più solo per i saloni: testi del bot, della dashboard e dell'installazione valgono per qualunque attività su appuntamento.
+
+### Novità
+- **Approvazione**: facoltativa, da Impostazioni. La prenotazione da WhatsApp tiene il posto e aspetta un sì in dashboard; il cliente riceve l'esito.
+- **Avvisi al cliente** quando dalla dashboard si accetta, rifiuta, sposta o disdice un appuntamento.
+- **Novità in tempo reale** (`/api/live`): messaggi e prenotazioni compaiono entro pochi secondi, senza ricaricare.
+- Un lavoro si può segnare come fatto, o come «non è venuto», appena è cominciato.
+- Lista d'attesa visibile in dashboard; rispondere «sì» a un posto liberato lo prenota davvero.
+- Messaggi arrivati a computer spento: ripresi alla riaccensione, fino a 48 ore, solo non letti.
+- Feste nazionali già chiuse, giorni liberi settimanali, sinonimi dei servizi modificabili.
+
+### Corretto
+- **Perdita di dati**: ogni modifica del bot riscriveva tutti gli appuntamenti da una copia vecchia. Ora tocca solo il suo.
+- **Accesso impossibile da un browser vero**: `Referrer-Policy: no-referrer` faceva arrivare `Origin: null`, rifiutato con 403.
+- **Il bot non ripartiva** se una chat salvata non aveva il telefono.
+- WhatsApp scollegato fermava anche dashboard e Google Calendar. Ora si ricollega da solo e il resto continua.
+- I messaggi non gestiti dal bot, o arrivati a bot in pausa, non si potevano leggere.
+- La conversazione si perdeva dopo 15 minuti. Ora dura 12 ore, e l'orario si ricontrolla prima di prenotare.
+- «Venerdì» veniva letto come l'operatrice Verdi; una cliente con lo stesso nome di chi lavora era scambiata per lei; le parole con l'accento finale non erano riconosciute.
+- «Avete posto oggi?» perdeva il giorno dopo mezzogiorno; cambiare ora dava un falso «già occupato»; durate personali, pause, ferie e calendario principale erano ignorati in alcuni percorsi.
+
+### Dipendenze
+- Nessun rilievo critico (prima uno). Restano 8 elevati e 8 moderati, da valutare prima dell'uso con dati veri. Tolto `rrule`.
+
+### Da sapere aggiornando
+- Lo stato `attesa` diventa `pending`, automaticamente.
+- `MULTI_BOOKING_WHATSAPP_ENABLED` ora vale 1 se non è impostato. Le installazioni esistenti tengono il valore del loro `.env`.
+
+## Prima della 1.3.0
 
 ### Automazione delle GitHub Releases (9 novembre 2026)
 - Il workflow Prerelease pubblica una prerelease verificata per ogni commit di `master`, con tag legato allo SHA completo.

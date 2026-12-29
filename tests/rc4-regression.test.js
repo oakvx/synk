@@ -57,12 +57,6 @@ test('dashboard booking writer parses local timestamps to ISO with offsets befor
   assert.ok(a>0 && b>a && c>b,'Calendar check must use normalized local time');
 });
 
-test('dashboard date filter uses local day rather than UTC date slice',()=>{
-  const js=read('dashboard/assets/management-appointments.js');
-  assert.match(js,/const localToday =/);
-  assert.doesNotMatch(js,/new Date\(\)\.toISOString\(\)\.slice\(0,10\)/);
-});
-
 test('WhatsApp multiple-service availability verifies employee AND salon calendars',async()=>{
   const {verifyMultiAvailability}=await import('../src/services/multi-booking-chat.js');
   const before=process.env.CALENDAR_ID;

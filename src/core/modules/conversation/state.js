@@ -287,7 +287,7 @@ function ensureValidState(state) {
 
     // Booking flow
     if (step === "choose_day") {
-      // Permettiamo "giorno prima del trattamento": il servizio può mancare qui
+      // Permettiamo "giorno prima del servizio": il servizio può mancare qui
     } else if (step === "pick_time") {
       if (!col.service) missing.push("col.service");
       if (!hasValidWhen()) missing.push("col.when");
@@ -346,7 +346,7 @@ async function promptResumeStep(client, chatId, state) {
     const col = state?.collected || {};
 
     if (step === "choose_service") {
-      await reply(client, chatId, "Va bene. Che trattamento vuoi prenotare?");
+      await reply(client, chatId, "Va bene. Che servizio vuoi prenotare?");
       return;
     }
 
