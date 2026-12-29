@@ -2,7 +2,7 @@
 
 ## Stato
 
-Il repository `oakvx/synkris` è **pubblico** e il workflow
+Il repository `oakvx/synk` è **pubblico** e il workflow
 [Prerelease and Weekly Release](.github/workflows/prerelease.yml) pubblica
 ora **due tipologie di pacchetti**, sempre dopo la suite CI completa:
 

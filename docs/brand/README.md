@@ -34,7 +34,7 @@ Tutto nasce da [`mark.mjs`](mark.mjs): non si ritoccano i file a mano.
 
 ```sh
 node docs/brand/build.mjs            # marchio in assets/
-node docs/brand/build.mjs --images   # anche copertina, anteprima social, tavola e schermate
+node docs/brand/build.mjs --images   # anche copertina, anteprima social, tavola, schema e schermate
 ```
 
 Per le immagini serve Chromium: se non è quello di Puppeteer, indicalo con `CHROME_PATH`. Le schermate sono la dashboard vera con un'officina inventata ([`fixtures.mjs`](fixtures.mjs)). `anteprima-social.png` va caricata a mano su GitHub, in Settings, Social preview.

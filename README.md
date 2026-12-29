@@ -10,8 +10,8 @@ Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su fogliet
 <img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-0b5c4b?style=flat-square&labelColor=000">
-<a href="https://github.com/oakvx/synkris/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/oakvx/synkris/actions/workflows/ci.yml/badge.svg?branch=master"></a>
-<a href="https://github.com/oakvx/synkris/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/synkris?style=flat-square&color=ffc83d&labelColor=000"></a>
+<a href="https://github.com/oakvx/synk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/oakvx/synk/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+<a href="https://github.com/oakvx/synk/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/synk?style=flat-square&color=ffc83d&labelColor=000"></a>
 <img alt="License: proprietary, source-available" src="https://img.shields.io/badge/license-proprietary%20(source--available)-555?style=flat-square&labelColor=000">
 
 > [!WARNING]
@@ -33,9 +33,41 @@ Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su fogliet
 
 Le schermate sono la dashboard vera con fixture sintetiche: non certificano un collegamento WhatsApp o Google Calendar funzionante. Marchio e immagini: [docs/brand](docs/brand/README.md).
 
+## Quick start
+
+Per provarlo su Windows, con un WhatsApp e un calendario **di prova**.
+
+**Prima di partire ti servono:**
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) acceso, con WSL2
+- `license.txt` e `license-public.pem`, rilasciati a mano da chi gestisce synk, più l'HWID associato
+- `google-service-account.json`, con il calendario di prova condiviso con quell'account e l'ID del calendario
+
+**Poi:**
+
+1. Scarica lo ZIP `synk-…` da [Releases](https://github.com/oakvx/synk/releases) ed estrailo **tutto** in una cartella fissa, fuori da OneDrive.
+2. Apri `INSTALLA_SYNK.bat` e premi Invio. Ti chiede attività, persone, servizi e orari, poi il percorso dei tre file.
+3. Entra in <http://127.0.0.1:8080/> con la password che trovi nella finestra delle credenziali.
+4. Vai in **Impostazioni → Primi passi** e collega WhatsApp con il QR.
+5. Da un altro telefono scrivi «avete posto domani mattina?» e guarda il foglietto arrivare in agenda.
+
+Dal giorno dopo basta `AVVIA_SYNK.bat`. Se qualcosa non va, riapri `INSTALLA_SYNK.bat` e scegli **3**, la diagnostica.
+
+**Vuoi solo guardare il codice?** Con Node.js 22 o 24, senza licenza né account:
+
+```sh
+git clone https://github.com/oakvx/synk.git
+cd synk
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+```
+
+Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
+
 ## Indice
 
 - [Come funziona](#come-funziona)
+- [Quick start](#quick-start)
 - [Panoramica](#panoramica)
 - [Architettura](#architettura)
 - [Servizi (Docker Compose)](#servizi-docker-compose)
@@ -65,20 +97,9 @@ Principi di progetto:
 
 ## Architettura
 
-```mermaid
-flowchart LR
-    cliente([Cliente]) <--> wa[WhatsApp]
-    subgraph pc [Computer dell'attività, solo 127.0.0.1]
-        browser[Browser] --> php[Dashboard PHP]
-        php -->|token interno| bot[Bot Node.js]
-        php --> db[(PostgreSQL)]
-        bot --> db
-        bot -.->|facoltativo| ai[Ollama]
-        db --> copie[Copie giornaliere]
-    end
-    wa <--> bot
-    bot <--> google[Google Calendar]
-```
+<p align="center"><a href="docs/assets/schema.png"><img src="docs/assets/schema.png" width="100%" alt="Schema: il cliente scrive su WhatsApp, il bot Node.js risponde e scrive su PostgreSQL e Google Calendar. Dashboard PHP, database, copie giornaliere e AI facoltativa stanno sul computer dell'attività."></a></p>
+
+Le porte dei servizi rispondono solo su `127.0.0.1`.
 
 | Livello | Tecnologia |
 | --- | --- |
@@ -154,6 +175,7 @@ Non esiste una transazione ACID distribuita fra PostgreSQL e Google. Il sistema 
 [`src/services/calendar-outbox.js`](src/services/calendar-outbox.js). Chi modifica un appuntamento accoda il job **nella stessa transazione**; la chiamata al provider avviene dopo ed è idempotente.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#a9dcc6", "primaryTextColor": "#000000", "primaryBorderColor": "#0b5c4b", "lineColor": "#0b5c4b", "edgeLabelBackground": "#ffc83d", "tertiaryTextColor": "#000000", "fontSize": "16px"}}}%%
 stateDiagram-v2
     [*] --> pending: enqueue (stessa transazione dell'appuntamento)
     pending --> pending: errore ritentabile, backoff min(3600, 30·2^min(n,7)) s
@@ -292,7 +314,7 @@ Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL
 | Aspetto | Stato |
 | --- | --- |
 | Versione | `1.3.0-rc.1`, prerelease per collaudo |
-| Pacchetti | **Ogni commit su `master`** pubblica una Prerelease; **ogni lunedì** pubblica una GitHub Release settimanale, anche senza commit nuovi. **Sono RC di collaudo, non stabili né Latest.** [GitHub Releases](https://github.com/oakvx/synkris/releases) · [Procedura](docs/PRIMO_RILASCIO.md) |
+| Pacchetti | **Ogni commit su `master`** pubblica una Prerelease; **ogni lunedì** pubblica una GitHub Release settimanale, anche senza commit nuovi. **Sono RC di collaudo, non stabili né Latest.** [GitHub Releases](https://github.com/oakvx/synk/releases) · [Procedura](docs/PRIMO_RILASCIO.md) |
 | Test (snapshot del 29 dicembre 2026) | 430 test Node, 83 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
 | Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico ([PLUG_AND_PLAY.md](docs/PLUG_AND_PLAY.md)) |
 | Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, Windows e procedure di ripristino reali |
@@ -303,7 +325,7 @@ Lo snapshot dei test è una fotografia, non un badge live.
 
 **Non open source.** Software proprietario con codice consultabile (source-available). La [licenza](LICENSE.md) consente gratuitamente solo uso privato e non commerciale di una persona fisica, con attivazione firmata e rilascio manuale. Uso in negozi, studi, aziende, per clienti, come servizio ospitato, rivendita o white-label richiede un accordo commerciale scritto. Il repository non è un'offerta vincolante e non pubblica un listino. Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
 
-Per valutare l'adozione: [richiesta informazioni](https://github.com/oakvx/synkris/issues/new?template=richiesta-demo.yml). La richiesta è pubblica: non inserire contatti personali, dati di clienti o credenziali.
+Per valutare l'adozione: [richiesta informazioni](https://github.com/oakvx/synk/issues/new?template=richiesta-demo.yml). La richiesta è pubblica: non inserire contatti personali, dati di clienti o credenziali.
 
 ## Documentazione
 

@@ -45,7 +45,7 @@ Docker Desktop/WSL2 o un EXE standalone.
 
 ## Primo collaudo
 
-1. Aprire [GitHub Releases](https://github.com/oakvx/synkris/releases)
+1. Aprire [GitHub Releases](https://github.com/oakvx/synk/releases)
    e scegliere una prerelease riferita al commit desiderato oppure
    la release settimanale.
 2. Confrontare il checksum dell'archivio con il file SHA256 della stessa
