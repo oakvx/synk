@@ -988,24 +988,6 @@ export async function refreshServicesCache(){
   return __servicesListCache.length;
 }
 
-// init (best-effort). Se Postgres è giù, il bot NON deve creare prenotazioni (persistBooking fallirà e farà rollback).
-await __initBookingsCacheFromPg();
-await __initServicesCacheFromPg();
-await __initChatCacheFromPg();
-await __initHoldsCacheFromPg();
-if (process.env.NODE_ENV === 'production' &&
-  (!__bookingsDBOk || !__servicesDBOk || !__chatDBOk || !__holdsDBOk)) {
-  throw new Error('Database runtime non pronto: verificare connessione e migrazioni prima del deploy');
-}
-
-// === Warm-up Ollama (QA + intent) ===
-// Best-effort: non blocca il boot se Ollama non è disponibile.
-try {
-  // Non usare await: avvio immediato e warming in background.
-  warmModels?.().catch?.(() => { });
-} catch { }
-
-
 // === NEW: re-entry scheduler to avoid lock recursion ===
 function continueBooking(...args) {
   return __modules["conversation/next-step"].continueBooking(...args);
@@ -2631,3 +2613,22 @@ __modules["booking/calendar"] = createDomain10(__moduleDeps, __moduleShared);
 __modules["booking/edit"] = createDomain11(__moduleDeps, __moduleShared);
 __modules["conversation/handle-message"] = createDomain12(__moduleDeps, __moduleShared);
 __modules["conversation/handle-numeric-reply"] = createDomain13(__moduleDeps, __moduleShared);
+
+// Va per ultimo: il caricamento usa i moduli qui sopra. Prima stava a meta' file e, con una chat
+// salvata senza telefono (basta uno spegnimento improvviso), il bot non riusciva piu' a riavviarsi.
+// Se Postgres è giù, il bot NON deve creare prenotazioni (persistBooking fallirà e farà rollback).
+await __initBookingsCacheFromPg();
+await __initServicesCacheFromPg();
+await __initChatCacheFromPg();
+await __initHoldsCacheFromPg();
+if (process.env.NODE_ENV === 'production' &&
+  (!__bookingsDBOk || !__servicesDBOk || !__chatDBOk || !__holdsDBOk)) {
+  throw new Error('Database runtime non pronto: verificare connessione e migrazioni prima del deploy');
+}
+
+// === Warm-up Ollama (QA + intent) ===
+// Best-effort: non blocca il boot se Ollama non è disponibile.
+try {
+  // Non usare await: avvio immediato e warming in background.
+  warmModels?.().catch?.(() => { });
+} catch { }

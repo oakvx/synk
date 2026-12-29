@@ -70,6 +70,16 @@ test('login rotates the session and renders a token without exposing internal cr
   assert.equal(page.status,200);csrf=content.match(/name="csrf-token" content="([a-f0-9]+)"/)[1];
   assert.equal(content.includes(adminToken),false);assert.match(page.headers.get('content-security-policy'),/object-src 'none'/);
 });
+test('the login form works from a real browser: referrer policy keeps a usable Origin',async()=>{
+  // Con "no-referrer" i browser inviano "Origin: null" nei form e il controllo di origine blocca chiunque.
+  const page=await fetch(base+'/');
+  assert.equal(page.headers.get('referrer-policy'),'same-origin');
+  const jar=page.headers.getSetCookie()[0].split(';')[0];const token=(await page.text()).match(/name="csrf" value="([a-f0-9]+)"/)[1];
+  const submit=origin=>fetch(base+'/',{method:'POST',redirect:'manual',headers:{Cookie:jar,Origin:origin,'Sec-Fetch-Site':'same-origin'},body:new URLSearchParams({password:'synthetic-test-password-only',csrf:token})});
+  assert.equal((await submit('null')).status,403);
+  assert.equal((await submit('https://evil.example')).status,403);
+  assert.equal((await submit(base)).status,303);
+});
 test('write methods, CSRF, origin and proxy destinations are enforced',async()=>{
   assert.equal((await request('db_client_create')).status,405);
   assert.equal((await request('db_client_create',{method:'POST',body:{name:'Blocked'},headers:{'X-CSRF-Token':'bad'}})).status,403);
