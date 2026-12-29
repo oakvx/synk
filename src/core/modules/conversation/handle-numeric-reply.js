@@ -6,7 +6,6 @@ import { createNumericRouter } from './fsm/route-numeric.js';
 import { createModule as createConfirmService } from './confirm-service-choice.js';
 import { createModule as createListedService } from './listed-service-choice.js';
 import { createModule as createhandleProfessionalChoice } from "./professional-choice.js";
-import { createModule as createhandleReviewIntake } from "./review-intake.js";
 /**
  * conversation/handle-numeric-reply: extracted from the booking orchestrator.
  * Dependencies are supplied by the compatibility facade (src/core/util.js).
@@ -27,7 +26,6 @@ export function createModule(dependencies, shared) {
     atNoon,
     buildAvailabilityCompactMessage,
     buildQAPromptWithMemory,
-    buildReviewIntakePrompt,
     buildServicesMessageForPro,
     cancelEventSafe,
     cfgClosedDay,
@@ -41,7 +39,6 @@ export function createModule(dependencies, shared) {
     daysInMonth,
     ensureContext,
     ensureUI,
-    extractReviewEntities,
     fetchSlots,
     filterOutPastTimesForToday,
     filterSlotsByWindow,
@@ -79,7 +76,6 @@ export function createModule(dependencies, shared) {
     renderSlotsList,
     reply,
     resolveProReply,
-    resolveReviewMenuIntent,
     safeParseDateWithLock,
     safeSend,
     scheduleReenter,
@@ -94,12 +90,10 @@ export function createModule(dependencies, shared) {
     validateProfessionalForService,
   } = dependencies;
   const handleProfessionalChoice = createhandleProfessionalChoice(dependencies);
-  const handleReviewIntake = createhandleReviewIntake(dependencies);
   const handleConfirmService = createConfirmService(dependencies);
   const handleListedService = createListedService(dependencies);
   const routeAvailabilityDay = createAvailabilityDayChoice(dependencies, { buildAvailabilityMessage: (...args) => buildAvailabilityMessage(...args) });
   const routeEarlyNumeric = createNumericRouter({
-    review: ctx => handleReviewIntake(ctx),
     professional: ctx => handleProfessionalChoice(ctx),
     confirmService: ctx => handleConfirmService(ctx),
     selectService: ctx => handleListedService(ctx),
@@ -145,7 +139,7 @@ async function handleNumericReply(client, chatId, textRaw, tools = {}) {
       return reply(
         client,
         chatId,
-        'Ok\nQuando vuoi: scrivi "prenota" per fissare un appuntamento oppure "modifica" per gestirne uno esistente.', {
+        'Va bene, non ho cambiato nulla.', {
         noFooter: true
       }
       );
@@ -286,6 +280,7 @@ Scrivi il numero (1-${list.length}).`
           duration,
           professional: pro,
           wantDetail: true,
+          ignoreBooking: chosen,
         })
       );
 
@@ -365,6 +360,13 @@ Scrivi il numero (1-${list.length}).`
       );
     }
 
+    if (nextStep === "edit_cancel_confirm") {
+      state.step = "edit_cancel_confirm";
+      state.edit = { target: chosen };
+      pending.set(chatId, state);
+      return reply(client, chatId, `Vuoi disdire questo appuntamento?\n*${_fmtBookingLine(chosen)}*\n\nRispondi *sì* o *no*.`, { noFooter: true });
+    }
+
     // Default: apre il menu generico di modifica
     state.step = "edit_menu";
     state.edit = {
@@ -401,7 +403,7 @@ Scrivi il numero (1-${list.length}).`
       ],
       [4, /\b(nome|intestaz|intestat|cliente|intestatario)\w*\b/],
       [5, /\b(altr[ao]|un'?altr[ao])\s+(appunt|prenotaz)\w*\b|^modifica\b/],
-      [6, /\b(esci|chiudi|stop|fine|annulla)\b/i],
+      [6, /\b(esci|chiudi|stop|fine)\b/i],
     ];
 
     if (Number.isNaN(n)) {
@@ -456,7 +458,7 @@ Scrivi il numero (1-${list.length}).`
       return reply(
         client,
         chatId,
-        'Ok \nQuando vuoi: scrivi "prenota" per fissare un appuntamento oppure "modifica" per gestirne uno esistente.', {
+        'Va bene, non ho cambiato nulla.', {
         noFooter: true
       }
       );
@@ -470,7 +472,7 @@ Scrivi il numero (1-${list.length}).`
       return reply(
         client,
         chatId,
-        `Vuoi cancellare questa prenotazione?\n*${line}*\n\nRispondi *sì* / *no*.`
+        `Vuoi disdire questo appuntamento?\n*${line}*\n\nRispondi *sì* o *no*.`
       );
     }
 
@@ -512,6 +514,7 @@ Scrivi il numero (1-${list.length}).`
           duration,
           professional: pro,
           wantDetail: true,
+          ignoreBooking: booking,
         })
       );
 
@@ -650,6 +653,7 @@ Scrivi il numero (1-${list.length}).`
         duration,
         professional: pro,
         wantDetail: true,
+        ignoreBooking: booking,
       });
 
       const slots = (typeof normalizeSlotsDetail === "function" ? normalizeSlotsDetail(rawSlots) : rawSlots) || [];
@@ -679,24 +683,11 @@ Scrivi il numero (1-${list.length}).`
       );
     }
 
-    // helper: normalizza stringa orario a "HH:MM"
-    const parseUserTime = (text) => {
-      const s = String(text || "").toLowerCase().trim();
-      // supporta: "10", "10:00", "10.30", "alle 10", "9 e 30", "9:30"
-      const m = s.match(/(?:alle\s*)?(\d{1,2})(?:\s*[:.\h,\s]\s*(\d{2}))?/i);
-      if (!m) return null;
-      const hh = parseInt(m[1], 10);
-      const mm = m[2] == null ? 0 : parseInt(m[2], 10);
-      if (!Number.isFinite(hh) || hh < 0 || hh > 23) return null;
-      if (!Number.isFinite(mm) || mm < 0 || mm > 59) return null;
-      return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-    };
-
     // 2)  Nessuna selezione per indice sugli orari:
     //   anche "17" significa 17:00 (non "17° elemento" della lista).
 
     // 3) altrimenti provo a interpretare l'input come orario testuale
-    const requestedHHMM = parseUserTime(raw);
+    const requestedHHMM = parseTimeSmart(raw);
     if (!requestedHHMM) {
       pending.set(chatId, state);
       return reply(client, chatId, `Scrivi l'orario in formato orario (es. "14:30", "14.30" oppure "alle 14").`);
@@ -748,7 +739,7 @@ Scrivi il numero (1-${list.length}).`
         _fmtBookingLine(tmp) :
         `${dateStr} • ${requestedHHMM}`;
 
-    return reply(client, chatId, `Orario spostato!\n *${line}*`);
+    return reply(client, chatId, `Fatto, appuntamento spostato:\n*${line}*`, { noFooter: true });
   }
 
   // ==== EDIT FLOW: scelta professionista ====
@@ -967,14 +958,14 @@ Scrivi il numero (1-${list.length}).`
       }
       let gcalOk = false;
       try {
-        gcalOk = await cancelEventSafe(booking.eventId);
+        gcalOk = await cancelEventSafe(booking.eventId, booking.calendarId);
       } catch (error) {
         log('warn', 'booking_cancel_calendar_failed', { code: error?.code || 'unknown' });
       }
       // Non perdere l'intenzione di cancellazione se Google è temporaneamente offline.
       // La coda retry è idempotente; i worker trattano 404 come già cancellato.
       if (!gcalOk && updated && booking.eventId && __pgPool && process.env.CALENDAR_OUTBOX_ENABLED === '1') {
-        try { await enqueueCalendarJob(__pgPool, {operation:'cancel',eventId:booking.eventId}); }
+        try { await enqueueCalendarJob(__pgPool, {operation:'cancel',eventId:booking.eventId,calendarId:booking.calendarId||process.env.CALENDAR_ID}); }
         catch (error) { log('warn','calendar_cancel_queue_failed',{code:error.code||'unavailable'}); }
       }
       // Lista attesa solo dopo reale cancellazione remota e nuova verifica PG + Calendar.
@@ -988,19 +979,9 @@ Scrivi il numero (1-${list.length}).`
         } catch(error) { log('warn','waitlist_offer_failed',{code:error.code||'unavailable'}); }
       }
       pending.delete(chatId);
-      if (gcalOk && updated)
-        return reply(client, chatId, "Prenotazione cancellata.");
-      if (!gcalOk && updated)
-        return reply(
-          client,
-          chatId,
-          "Ho aggiornato il sistema interno, ma non sono riuscito a cancellare l’evento in calendario. Avvisa il salone se vedi ancora l’appuntamento."
-        );
-      return reply(
-        client,
-        chatId,
-        "Errore interno durante la cancellazione. Riprova tra poco."
-      );
+      // Fa fede PostgreSQL: se Google non risponde la rimozione e' gia' in coda.
+      return reply(client, chatId,
+        `Fatto, ho disdetto:\n*${_fmtBookingLine(booking)}*\n\nSe vuoi un altro giorno scrivi *prenota*.`, { noFooter: true });
     }
     if (no) {
       state.step = "edit_menu";
@@ -1010,7 +991,7 @@ Scrivi il numero (1-${list.length}).`
     return reply(
       client,
       chatId,
-      'Scrivi "sì" per confermare la cancellazione oppure "annulla" per tornare indietro.'
+      'Rispondi *sì* per disdire oppure *no* per tenerlo.'
     );
   }
 
@@ -1073,7 +1054,7 @@ Scrivi il numero (1-${list.length}).`
 
   // NEW: durante pick_time permetti cambio giorno (es. "giovedì", "martedì prossimo", "12 dicembre", "28 ottobre")
   const daySwitchHint =
-    /\b(oggi|domani|dopodomani|tra|fra|settimana|prossim|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|\d{1,2}\s*[\/\-]\s*\d{1,2}|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/i;
+    /\b(oggi|domani|dopodomani|tra|fra|settimana|prossim|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|\d{1,2}\s*[\/\-]\s*\d{1,2}|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)(?![\wà-ÿ])/i;
 
   const _daySwitchText = String(msg || "");
   const _hasDayNumberCue = /\b(?:il|giorno|data|per\s+il)\s+\d{1,2}(?:\s*(?:°|º))?\b/i.test(_daySwitchText);

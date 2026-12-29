@@ -24,8 +24,9 @@ function __dedupRemember(chatId, text) {
 }
 
 async function safeSend(client, chatId, text, opts = {}) {
-  const t = String(text ?? "");
-  if (!t.trim()) return "";
+  const t = String(text ?? "").replace(/[ \t]+$/gm, "").replace(/^[ \t]+/gm, "")
+    .replace(/(\S)[ \t]{2,}/g, "$1 ").replace(/\n{3,}/g, "\n\n").trim();
+  if (!t) return "";
 
   if (!chatId) {
     log("warn", "safeSend called without chatId", {
@@ -125,10 +126,10 @@ async function postReplyHook(client, chatId, sentText, opts = {}) {
     const confusion = Number(st.context.sameStepCount || 0) || 0;
     if (confusion < 2) return;
 
-    const HINT = ' Suggerimento: scrivi *annulla* per ricominciare o *modifica* per gestire una prenotazione.';
+    const HINT = 'Se ti sei perso scrivi *annulla* per ricominciare, oppure *persona* per parlare con il salone.';
 
     // evita loop: se il messaggio appena inviato contiene già il suggerimento, non reinviare
-    if (String(sentText || "").includes("Suggerimento:")) return;
+    if (String(sentText || "").includes("*persona*")) return;
 
     // Cooldown: evita spam
     const __last = __FOOTER_COOLDOWN.get(chatId) || 0;

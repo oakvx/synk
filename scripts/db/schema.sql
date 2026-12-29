@@ -203,6 +203,9 @@ CREATE TABLE IF NOT EXISTS public.appointment_flags (
   confirm_asked_at TIMESTAMPTZ,
   review_asked_at TIMESTAMPTZ
 );
+-- Il promemoria del giorno prima deve sopravvivere a un riavvio del PC.
+ALTER TABLE public.appointment_flags
+  ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS public.chat_sessions (
   chat_id TEXT PRIMARY KEY,
@@ -285,6 +288,8 @@ CREATE TABLE IF NOT EXISTS public.calendar_booking_sagas (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Il calendario dell'operatrice su cui e' stato creato l'evento da compensare.
+ALTER TABLE public.calendar_booking_sagas ADD COLUMN IF NOT EXISTS calendar_id TEXT;
 -- Idempotent migration for existing installations created before needs_attention.
 ALTER TABLE public.calendar_booking_sagas
   DROP CONSTRAINT IF EXISTS calendar_booking_sagas_status_check;
@@ -384,6 +389,8 @@ CREATE TABLE IF NOT EXISTS public.chat_handoffs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '24 hours'
 );
+-- true = l'ha chiesto la cliente scrivendo di voler parlare con una persona.
+ALTER TABLE public.chat_handoffs ADD COLUMN IF NOT EXISTS requested_by_client BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS ix_chat_handoffs_active ON public.chat_handoffs(expires_at)
  WHERE paused = true;
 -- Customer notes are not exposed to AI or external services.

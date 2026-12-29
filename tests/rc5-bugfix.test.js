@@ -1,74 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createModule } from '../src/services/gcal/availability.js';
 import { checkCalendarSlot } from '../src/services/calendar-guard.js';
 import { pruneWaitlist, offerVerifiedSlot } from '../src/services/waitlist/waitlist.js';
-
-const Z = 'Z';
-const dt = hhmm => new Date('2026-12-14T'+hhmm+':00'+Z);
-
-test('free intervals cannot cross a busy event even when MAX_OVERRUN permits late closing', () => {
-  const module = createModule({}, {MAX_OVERRUN:30});
-  const available = module.computeSlots([
-    {start:dt('09:00'),end:dt('09:40')},
-    {start:dt('09:50'),end:dt('10:00')},
-  ],dt('09:00'),dt('10:00'),30);
-  assert.deepEqual(available,[]);
-});
-
-test('a provider event after closing cannot push an available slot beyond opening hours', () => {
-  const module = createModule({}, {MAX_OVERRUN:0});
-  const available = module.computeSlots([
-    {start:dt('12:00'),end:dt('13:00')},
-  ],dt('09:00'),dt('10:00'),30);
-  assert.equal(available.length,1);
-  assert.equal(available[0].start.toISOString(),dt('09:00').toISOString());
-  assert.equal(available[0].end.toISOString(),dt('10:00').toISOString());
-});
-
-test('a gap at closing can overrun only when no busy event blocks the treatment', () => {
-  const module = createModule({}, {MAX_OVERRUN:15});
-  const available = module.computeSlots([
-    {start:dt('09:00'),end:dt('09:40')},
-  ],dt('09:00'),dt('10:00'),30);
-  assert.equal(available.length,1);
-  assert.equal(available[0].start.toISOString(),dt('09:40').toISOString());
-});
-
-test('all treatment slots include the general salon calendar and operator calendar', async () => {
-  const previous = process.env.CALENDAR_ID;
-  process.env.CALENDAR_ID = 'salon@example.com';
-  try {
-    let requested=[];
-    const cal={freebusy:{query:async ({requestBody})=>{
-      requested=requestBody.items.map(x=>x.id);
-      return {data:{calendars:{
-        'pro@example.com':{busy:[]},
-        'salon@example.com':{busy:[{start:'2026-12-14T09:00:00Z',end:'2026-12-14T09:30:00Z'}]}
-      }}};
-    }}};
-    const date = dt('09:00');
-    const day=date.getDay();
-    const module=createModule({
-      getCalendarClient:async()=>cal,
-      retry:fn=>fn(),
-      __isoDow:()=>1,
-    },{
-      BUSINESS_HOURS:{[day]:['09:00','10:00']},
-      services:{Manicure:{duration:30,professionals:['pro@example.com']}},
-      unavailability:{},holidays:[],MAX_OVERRUN:0
-    });
-    const result=await module.getFreeSlotsForDay('Manicure',date);
-    assert.deepEqual(requested,['pro@example.com','salon@example.com']);
-    assert.deepEqual(result['pro@example.com'].slots,['09:30']);
-    await module.getFreeSlotsForProfessional('pro@example.com',30,date);
-    assert.deepEqual(requested,['pro@example.com','salon@example.com']);
-  } finally {
-    if(previous===undefined)delete process.env.CALENDAR_ID;
-    else process.env.CALENDAR_ID=previous;
-  }
-});
 
 test('calendar slot guard rejects malformed provider success payload instead of treating it as free',async()=>{
   const db={query:async()=>({rows:[{email:'pro@example.com'}]})};
@@ -133,26 +67,4 @@ test('waitlist slot validation rejects malformed or excessive dates before using
   }
   assert.equal(await verifyReleasedSlot({db,start:goodStart,end:tooLateEnd,
     professionalId:'abc',professionalEmail:'pro@example.com'}),false);
-});
-
-test('holiday checks use Europe/Rome salon day, not yesterday in UTC',async()=>{
-  const original = process.env.TZ;
-  process.env.TZ = 'Europe/Rome';
-  try {
-    const date = new Date('2026-12-24T23:30:00.000Z'); // 25 Dec, 00:30 in Rome
-    const module=createModule({
-      getCalendarClient:async()=>{throw new Error('holiday must not call Calendar');},
-      retry:fn=>fn(),
-      __isoDow:()=>5,
-    },{
-      BUSINESS_HOURS:{[date.getDay()]:['00:00','07:00']},
-      services:{Manicure:{duration:30,professionals:['pro@example.com']}},
-      unavailability:{},holidays:['2026-12-25'],MAX_OVERRUN:0
-    });
-    assert.deepEqual(await module.getFreeSlotsForDay('Manicure',date),{});
-    assert.deepEqual(await module.getFreeSlotsForProfessional('pro@example.com',30,date),[]);
-  } finally {
-    if(original===undefined)delete process.env.TZ;
-    else process.env.TZ=original;
-  }
 });

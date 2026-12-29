@@ -93,10 +93,18 @@ async function updateCalendarEvent({
     minutes: 1440
   }],
   allergicWarning = null,
-  calendarId = (process.env.CALENDAR_ID)
+  calendarId = (process.env.CALENDAR_ID),
+  moveToCalendarId = null
 }) {
   if (!eventId) throw new Error('eventId mancante per updateCalendarEvent');
   const calendar = await getCalendarClient();
+
+  // Cambio operatrice su un evento che vive nel suo calendario: va spostato,
+  // altrimenti la vecchia resterebbe occupata e la nuova libera.
+  if (moveToCalendarId && moveToCalendarId !== calendarId) {
+    await _retry(() => calendar.events.move({ calendarId, eventId, destination: moveToCalendarId, sendUpdates: 'none' }));
+    calendarId = moveToCalendarId;
+  }
 
   // Ricostruisci il payload evento (summary/description/orari)
   const body = buildTreatmentEvent({

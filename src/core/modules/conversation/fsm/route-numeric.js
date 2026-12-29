@@ -1,7 +1,6 @@
 /** Declarative routing of migrated numerical conversation substates. */
-export function createNumericRouter({ review, professional, confirmService, selectService }) {
+export function createNumericRouter({ professional, confirmService, selectService }) {
  const steps=new Map([
-   ['review_intake',review],
    ['pick_professional_for_time',professional],
    ['confirm_service',confirmService],
    ['choose_service',selectService],

@@ -95,13 +95,12 @@ test('release carries the new upstream license texts without relicensing them',(
 
 test('entrypoint keeps signed activation before provider creation and rechecks it before accepting messages',()=>{
   const source=Buffer.from(files['src/index.js']).toString('utf8');
-  assert.ok(source.indexOf('await ensureLicense();')<source.indexOf('client = createWhatsAppClient('));
-  assert.ok(source.indexOf('await monitor.check();')<source.indexOf('acceptingMessages = true;'));
-  assert.ok(source.indexOf('await monitor.check();')<source.indexOf('actions.sendText = (to, message)'));
-  assert.match(source,/if \(closing \|\| !acceptingMessages\) return;/);
-  assert.ok(source.indexOf('client?.beginShutdown();')<source.indexOf('Promise.allSettled([...inflightMessages])'));
+  assert.ok(source.indexOf('await ensureLicense();')<source.indexOf('createWhatsAppClient({'));
+  // Nessun messaggio prima della licenza ricontrollata a sessione pronta
+  assert.match(source,/onReady: async \(\) => \{\s*if \(!\(await checkLicense\(\)\) \|\| closing\) return;\s*accepting = true;/);
+  assert.match(source,/if \(closing \|\| !accepting\) return;/);
+  assert.ok(source.indexOf('supervisor?.beginShutdown();')<source.indexOf('Promise.allSettled([...inflight])'));
   assert.match(Buffer.from(files['compose.yaml']).toString('utf8'),/stop_grace_period: 30s/);
-  assert.match(source,/await monitor\.check\(\);\s*if \(closing\) return;/);
 });
 
 test('Windows updater code allowlist covers every generated package entry',()=>{

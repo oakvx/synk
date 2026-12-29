@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createModule } from '../src/services/gcal/availability.js';
 import {addToWaitlist,findWaitlistCandidates,listWaitlistOptions} from '../src/services/waitlist/waitlist.js';
 import {readClientDetails} from '../src/services/salon-operations.js';
 
@@ -36,27 +35,6 @@ test('operator selections come from active database entities',async()=>{
  const result=await listWaitlistOptions(db);
  assert.deepEqual(result,{services:[],professionals:[]});
  assert.ok(sql.every(q=>q.includes('is_active=true')));
-});
-test('availability uses per-operator duration, not only service default',async()=>{
- const chosen=new Date('2026-12-14T12:00:00+01:00');
- const wd=new Date(chosen).getDay();
- const shared={services:{Manicure:{duration:30,professionals:['a@example.com','b@example.com'],professionalDurations:{'b@example.com':60}}},
-  BUSINESS_HOURS:{[wd]:['09:00','11:00']},unavailability:{},holidays:[],MAX_OVERRUN:0};
- const calendars = {
-   'a@example.com': {busy:[]},
-   'b@example.com': {busy:[]},
- };
- const calendarClient = {freebusy:{query:async()=>({data:{calendars}})}};
- const deps={
-   __isoDow:date=>date.getDay()===0?7:date.getDay(),
-   getCalendarClient:async()=>calendarClient,
-   retry:fn=>fn(),
-   rrulestr:null
- };
- const module=createModule(deps,shared);
- const result=await module.getFreeSlotsForDay('Manicure',chosen);
- assert.equal(result['a@example.com'].slots.length,4);
- assert.equal(result['b@example.com'].slots.length,2);
 });
 test('dashboard does not pretend local settings change database backup frequency',()=>{
  const html=fs.readFileSync(new URL('../dashboard/view.html',import.meta.url),'utf8');

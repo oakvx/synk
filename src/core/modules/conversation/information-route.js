@@ -1,7 +1,8 @@
+import { findMentionedServices } from '../../../services/multi-booking-chat.js';
 import { answerServiceQuestion } from '../../../ai/information-assistant.js';
 /** Conversation handler: SEZIONE 1 */
 export function createModule(dependencies) {
-  const { bestServiceBySynonyms, cfgServiceDuration, cfgServiceItem, cfgServicePriceText, cfgServices, ensureContext, formatDurationMin, isInCriticalStep, log, pending, reply } = dependencies;
+  const { bestServiceBySynonyms, cfgServiceDuration, cfgServiceItem, cfgServicePriceText, cfgServiceSynonyms, cfgServices, ensureContext, formatDurationMin, isInCriticalStep, log, pending, reply } = dependencies;
   return async function routeInformation({client, chatId, textRaw, state, __isReenter, intentHint = null}) {
   if (!__isReenter) try {
     if (typeof textRaw === "string" && textRaw.trim()) {
@@ -15,7 +16,7 @@ export function createModule(dependencies) {
           /^\s*(?:info|listino|prezzi?|tariffe?)\s*$/i,
 
           // Prezzi e costi - richiede contesto più specifico
-          /\b(?:qual(?:e|i)\s+(?:è|sono)\s+(?:il|i|la|le)\s+)?(prezzo|costo|tariffa|listino)\b/i,
+          /\b(?:qual(?:e|i)\s+(?:è|sono)\s+(?:il|i|la|le)\s+)?(prezzo|costo|tariffa|listino)(?![\wà-ÿ])/i,
           /\bquanto\s+(?:costa(?:no)?|dura(?:no)?|viene(?:gono)?)\b/i,
 
           // Prima volta - richiede contesto di cliente
@@ -24,7 +25,7 @@ export function createModule(dependencies) {
 
           // Richieste informazioni esplicite
           /\b(?:vorrei|posso\s+avere|mi\s+(?:serve(?:no)?|servirebbero?))\s+(?:delle?\s+)?informazioni\b/i,
-          /\b(?:mi\s+)?(?:puoi|può)\s+(?:dare|fornire|spiegare)\s+(?:delle?\s+)?(?:info|informazioni|dettagli)\b/i,
+          /\b(?:mi\s+)?(?:puoi|può)\s+(?:dare|fornire|spiegare)\s+(?:delle?\s+)?(?:info|informazioni|dettagli)(?![\wà-ÿ])/i,
           /\b(?:mi\s+)?(?:servirebbero?|avrei\s+bisogno\s+di)\s+(?:delle?\s+)?(?:info|informazioni|dettagli)\b/i,
 
           // Durata con contesto
@@ -41,7 +42,7 @@ export function createModule(dependencies) {
           /\bappu\w{0,8}mento\b/i,
 
           // Disponibilità con intent chiaro
-          /\b(?:avete|ci\s+sono|c'è|controllare)\s+(?:un\s+)?(?:posto|slot|buco|disponibilit[àa])\b/i,
+          /\b(?:avete|ci\s+sono|c'è|controllare)\s+(?:un\s+)?(?:posto|slot|buco|disponibilit[àa])(?![\wà-ÿ])/i,
           /\b(?:siete|sei)\s+(?:liber[io]|disponibil[io])\b/i,
 
           // Richieste orari/posti specifiche
@@ -57,7 +58,7 @@ export function createModule(dependencies) {
           BOOKING_PATTERNS.some(p => p.test(raw)) && (
             // Temporal references
             /\b(?:per\s+)?(?:oggi|domani|dopodomani|stasera|stamattina|pomeriggio)\b/i.test(raw) ||
-            /\b(?:per\s+)?(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?)\b/i.test(raw) ||
+            /\b(?:per\s+)?(?:lun(?:ed[iì])?|mar(?:ted[iì])?|mer(?:coled[iì])?|gio(?:ved[iì])?|ven(?:erd[iì])?|sab(?:ato)?|dom(?:enica)?)(?![\wà-ÿ])/i.test(raw) ||
             /\btra\s+\d+\s+(?:giorn[io]|settimane)\b/i.test(raw) ||
             // Time formats (solo se preceduti da "alle" o "verso")
             /\b(?:alle|verso|per\s+le)\s+([01]?\d|2[0-3])[:.][0-5]\d\b/i.test(raw) ||
@@ -89,7 +90,10 @@ export function createModule(dependencies) {
               });
             }
           }
-          const pick = svcHit && svcs.includes(svcHit) ? [svcHit] : svcs;
+          // "quanto costano taglio e piega?": tutti quelli nominati, non solo il primo
+          const synonyms = new Map(svcs.flatMap(name => cfgServiceSynonyms(name).map(word => [word, name])));
+          const mentioned = findMentionedServices(raw, svcs, synonyms);
+          const pick = mentioned.length > 1 ? mentioned : svcHit && svcs.includes(svcHit) ? [svcHit] : svcs;
 
           // Output migliorato senza numeri
           const lines = pick.map((svc) => {
@@ -109,8 +113,7 @@ export function createModule(dependencies) {
             return `*${label}* • ${price} • ${durTxt}`;
           });
 
-          const header = svcHit ? "Dettagli trattamento:" : "I nostri trattamenti:";
-          let msg = `${header}\n\n` + lines.join("\n\n");
+          let msg = (pick === svcs ? "I nostri trattamenti:\n\n" : "") + lines.join("\n");
 
           // Optional, grounded response: the model only sees one public service entry.
           if (svcHit && pick.length === 1) {
@@ -126,7 +129,7 @@ export function createModule(dependencies) {
             });
             if (generated) msg = generated;
           }
-          msg += "\n\n_Se vuoi prenotare, dimmi giorno e ora._";
+          msg += "\n\nPer prenotare dimmi giorno e ora.";
 
           await reply(client, chatId, msg, {
             noFooter: true

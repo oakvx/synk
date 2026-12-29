@@ -81,6 +81,6 @@ test('AI disabled never sends external requests',async()=>{
 });
 test('Italian privacy notice is nonempty and accurate about external providers',()=>{
   const p=createPrivacyModule({PRIVACY_NOTICE_VERSION:1},{});
-  const notice=p.privacyNoticeTextIT();
+  const notice=p.getPrivacyText();
   assert.match(notice,/Google Calendar/);assert.match(notice,/WhatsApp/);assert.ok(notice.length>100);
 });

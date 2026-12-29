@@ -1,6 +1,7 @@
+import { salonProfile, callUs } from "../../../services/salon-profile.js";
 /** Conversation handler: SEZIONE 2 */
 export function createModule(dependencies) {
-  const { COURTESY_PATTERNS, COURTESY_RESPONSES, SALON_PHONE, bestServiceBySynonyms, buildServicesMessageForPro, ensureUI, fuzzyService, hasDateOrTime, isUrgencyMessage, loadChatDB, log, looksLikeBooking, now, pending, primaryIntent, releaseSoftHoldByChat, reply, unlockBooking, wantsEditMenu } = dependencies;
+  const { COURTESY_PATTERNS, COURTESY_RESPONSES, bestServiceBySynonyms, buildServicesMessageForPro, ensureUI, fuzzyService, hasDateOrTime, isUrgencyMessage, loadChatDB, log, looksLikeBooking, now, pending, primaryIntent, releaseSoftHoldByChat, reply, unlockBooking, wantsEditMenu } = dependencies;
   return async function routeQuickReplies({client, chatId, textRaw, state, __isReenter, intentHint = null}) {
   if (!__isReenter && textRaw) {
     const __raw = String(textRaw || "").trim();
@@ -29,7 +30,7 @@ export function createModule(dependencies) {
   }
   // Ringraziamenti = chiusura silenziosa (come "annulla" ma senza messaggi)
   // Serve per evitare loop tipo: bot chiede data -> utente dice "grazie" -> bot resta bloccato sullo step data.
-  if (!__isReenter && textRaw && /^(grazie|grazie mille|grazie infinite|ti ringrazio|grazie di tutto|thanks?|thank you|thx)[\s!.]*/i.test(textRaw.trim())) {
+  if (!__isReenter && textRaw && /^(?:ok[\s,]+|perfetto[\s,]+)?(?:grazie(?:\s+(?:mille|infinite|tante|di tutto|a te|a voi|ancora))?|ti ringrazio|vi ringrazio|thanks?|thank you|thx)[\s!.\p{Extended_Pictographic}\uFE0F]*$/iu.test(textRaw.trim())) {
     const st = pending.get(chatId);
 
     try {
@@ -53,7 +54,7 @@ export function createModule(dependencies) {
         error: String(err)
       }); //  FIX Bug #17
     }
-    await reply(client, chatId, "Grazie a te per aver usato il nostro servizio! \n");
+    await reply(client, chatId, "Grazie a te, a presto!");
     return { handled: true, textRaw, state };
   }
 
@@ -101,10 +102,11 @@ export function createModule(dependencies) {
     await reply(
       client,
       chatId,
-      `Ciao! Benvenuto da ${String(process.env.SALON_NAME || 'il salone').slice(0, 80)}, sono _synk_!\n\n` +
-      'Come posso aiutarti oggi?\n' +
-      '• Scrivi "_*prenota*_" per un nuovo appuntamento\n' +
-      '• Scrivi "_*modifica*_" per gestire una prenotazione esistente'
+      `Ciao! Sono l'assistente di ${salonProfile().name}.\n\n` +
+      'Dimmi cosa ti serve, per esempio:\n' +
+      '• "vorrei una piega giovedì pomeriggio"\n' +
+      '• "devo spostare il mio appuntamento"\n' +
+      '• "quanto costa il taglio?"'
     );
     return { handled: true, textRaw, state };
   }
@@ -176,7 +178,7 @@ export function createModule(dependencies) {
       } catch { }
 
       pending.set(chatId, state);
-      await reply(client, chatId, `Ok  Che trattamento vuoi prenotare?\n\n${svcMsg}`, {
+      await reply(client, chatId, `${svcMsg}`, {
         noFooter: true
       });
       return { handled: true, textRaw, state };
@@ -184,46 +186,44 @@ export function createModule(dependencies) {
   }
 
   // Scuse
-  if (textRaw && /^(scusa|scusami|mi scuso|perdon[ao]|sorry)[\s!.]*$/i.test(textRaw.trim())) {
-    const responses = ["Nessun problema! ", "Tranquillo/a, tutto ok! ", "Non ti preoccupare! "];
+  if (textRaw && state.step === "collect" && /^(scusa|scusami|mi scuso|perdon[ao]|sorry)[\s!.]*$/i.test(textRaw.trim())) {
+    const responses = ["Nessun problema.", "Tutto a posto.", "Figurati."];
     await reply(client, chatId, responses[Math.floor(Math.random() * responses.length)]);
     return { handled: true, textRaw, state };
   }
 
-  // Complimenti
-  if (textRaw && /^(bravo|brava|ottimo|perfetto|fantastico|bene|ben fatto|complimenti)[\s!.]*$/i.test(textRaw.trim())) {
-    const responses = ["Grazie mille! ", "Sono felice di aiutarti! ", "Grazie, è un piacere! "];
+  // Complimenti: a meta' di una prenotazione "perfetto" e' una conferma, non un complimento
+  if (textRaw && state.step === "collect" && /^(bravo|brava|ottimo|perfetto|fantastico|bene|ben fatto|complimenti)[\s!.]*$/i.test(textRaw.trim())) {
+    const responses = ["Grazie!", "Mi fa piacere."];
     await reply(client, chatId, responses[Math.floor(Math.random() * responses.length)]);
     return { handled: true, textRaw, state };
   }
 
   // Frustrazione
-  if (textRaw && /^(boh|mah|non lo so|che palle|mannaggia)[\s!.]*/i.test(textRaw.trim())) {
-    await reply(client, chatId, 'Capisco che possa essere frustrante \nSe hai dubbi, scrivi "aiuto" e ti guiderò passo passo!');
+  if (textRaw && state.step === "collect" && /^(boh|mah|non lo so|che palle|mannaggia)[\s!.]*/i.test(textRaw.trim())) {
+    await reply(client, chatId, 'Nessun problema, andiamo per gradi: scrivi *prenota* e ti faccio una domanda alla volta. Se preferisci una persona, scrivi *persona*.');
     return { handled: true, textRaw, state };
   }
 
   // Presenza
   if (textRaw && /^(ci sei|ci sei\?|sei là|hello\?)[\s!.]*/i.test(textRaw.trim())) {
-    await reply(client, chatId, "Sì, sono qui!  Come posso aiutarti?");
+    await reply(client, chatId, "Sì, sono qui! Come posso aiutarti?");
     return { handled: true, textRaw, state };
   }
 
   // Urgenze (unghia rotta ecc.) -> chiamata diretta
-  if (textRaw && isUrgencyMessage(textRaw)) {
+  if (textRaw && state.step === "collect" && isUrgencyMessage(textRaw)) {
     await reply(
       client,
       chatId,
-      `Per le urgenze (es. unghia rotta) ti chiediamo di chiamarci direttamente:  ${SALON_PHONE}`
+      `Se è urgente, ${callUs()}: così ti diciamo subito quando possiamo riceverti.`
     );
     return { handled: true, textRaw, state };
   }
 
   // Contatto diretto
   if (textRaw && /^(numero|telefono|chiamare|contatto diretto|parlare con qualcuno)[\s!.]*/i.test(textRaw.trim())) {
-    await reply(client, chatId, `Puoi chiamarci al numero: ${SALON_PHONE}
-
-Oppure continua a chattare con me per prenotare! `);
+    await reply(client, chatId, `${salonProfile().phone ? `Il nostro numero è ${salonProfile().phone}.` : 'Il numero lo trovi sul profilo del salone.'} Se preferisci, puoi prenotare anche qui.`);
     return { handled: true, textRaw, state };
   }
 
@@ -238,21 +238,19 @@ Oppure continua a chattare con me per prenotare! `);
     await reply(
       client,
       chatId,
-      'Certo! Ecco cosa posso fare per te:\n\n' +
-      'Prenotazioni:\n' +
-      '• Scrivi "prenota" per fissare un appuntamento\n' +
-      '• Scrivi "modifica" per cambiare una prenotazione\n\n' +
-      'Informazioni:\n' +
-      '• Chiedi l\'indirizzo o gli orari\n' +
-      '• Chiedi info sui trattamenti\n\n' +
-      'Come posso aiutarti? '
+      'Posso aiutarti così:\n\n' +
+      '• *prenota* per un nuovo appuntamento\n' +
+      '• *modifica* o *disdici* per uno già preso\n' +
+      '• *info* per trattamenti e prezzi\n' +
+      '• *orari* e *indirizzo* del salone\n' +
+      '• *persona* se vuoi parlare con qualcuno'
     );
     return { handled: true, textRaw, state };
   }
 
   // Saluti di chiusura
   if (!__isReenter && textRaw && /^(arrivederci|a presto|ci vediamo|buona giornata|buona serata|addio|bye|goodbye|see you)[\s!.]*$/i.test(textRaw.trim())) {
-    const responses = ["Ciao! A presto! ", "Arrivederci! ", "Buona giornata! ", "A presto! ", "Ci vediamo! "];
+    const responses = ["Ciao, a presto!", "Buona giornata!"];
     await reply(client, chatId, responses[Math.floor(Math.random() * responses.length)]);
     return { handled: true, textRaw, state };
   }

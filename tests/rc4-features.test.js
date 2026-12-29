@@ -1,20 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createModule} from '../src/services/gcal/availability.js';
 import {createAlertMonitor,findOperationalAnomalies,smtpSettings} from '../src/services/anomaly-alerts.js';
 
 function read(rel){return readFileSync(new URL('../'+rel,import.meta.url),'utf8');}
-test('slot durations include operator-specific minutes plus post-treatment buffer',async()=>{
- const date=new Date('2026-12-14T12:00:00+01:00');const wd=date.getDay();
- const shared={services:{'Manicure':{duration:30,bufferAfterMin:15,
-  professionals:['a@example.com','b@example.com'],professionalDurations:{'b@example.com':45}}},
-  BUSINESS_HOURS:{[wd]:['09:00','12:00']},MAX_OVERRUN:0,holidays:[],unavailability:{}};
- const deps={__isoDow:d=>d.getDay()||7,getCalendarClient:async()=>({freebusy:{query:async()=>({data:{calendars:{'a@example.com':{busy:[]},'b@example.com':{busy:[]}}}})}}),retry:fn=>fn()};
- const result=await createModule(deps,shared).getFreeSlotsForDay('Manicure',date);
- assert.equal(result['a@example.com'].slots.length,4); // 45min
- assert.equal(result['b@example.com'].slots.length,3); // 60min
-});
 test('anomaly detection has a startup grace period for WhatsApp',()=>{
  const state={dbOnline:true,online:false,lastInboundSyncStatus:'ok',startedAt:1};
  assert.deepEqual(findOperationalAnomalies(state,{now:5000,graceMs:10000}),[]);

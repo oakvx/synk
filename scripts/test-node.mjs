@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 const tests=fs.readdirSync('tests').filter(name=>name.endsWith('.test.js')).sort().map(name=>'tests/'+name);
 const result=spawnSync(process.execPath,['--test','--test-reporter=tap',...tests],{
   encoding:'utf8',maxBuffer:16*1024*1024,
+  env:{...process.env,TZ:'Europe/Rome'}, // il salone e' in Italia, le CI in UTC
 });
 process.stdout.write(result.stdout||'');
 process.stderr.write(result.stderr||'');

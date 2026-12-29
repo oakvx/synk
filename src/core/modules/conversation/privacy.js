@@ -1,3 +1,4 @@
+import { salonProfile } from '../../../services/salon-profile.js';
 /**
  * conversation/privacy: extracted from the booking orchestrator.
  * Dependencies are supplied by the compatibility facade (src/core/util.js).
@@ -17,28 +18,26 @@ function chatIdToE164(chatId) {
   return "+" + digits;
 }
 
+/** Testo completo, inviato a chi scrive "privacy". */
 function privacyNoticeTextIT() {
+  const { name, address, phone } = salonProfile();
+  const days = Number(process.env.CHAT_RETENTION_DAYS || 90);
   return "*Informativa sul trattamento dei dati (WhatsApp)*\n\n" +
-    "Utilizziamo il numero di telefono e i messaggi necessari per gestire richieste e appuntamenti. " +
-    "I dati operativi sono conservati sul PC del salone; Google Calendar e WhatsApp " +
-    "sono servizi esterni coinvolti nel funzionamento.\n\n" +
-    "Scrivi *privacy* per rileggere queste informazioni o *cancella dati* per richiedere " +
-    "l'eliminazione dei dati della conversazione, nei limiti degli obblighi di legge. " +
-    "Per conoscere titolare, tempi di conservazione e modalità di esercizio dei diritti, contatta il salone.";
+    `Titolare: ${[name, address, phone && `tel. ${phone}`].filter(Boolean).join(", ")}.\n\n` +
+    "Usiamo il tuo numero, il nome e i messaggi di questa chat per gestire richieste e appuntamenti. " +
+    `Sono conservati sul PC del salone; i messaggi si cancellano dopo ${days} giorni. ` +
+    "WhatsApp e Google Calendar sono servizi esterni necessari al funzionamento.\n\n" +
+    "Scrivi *cancella dati* per eliminare questa conversazione, nei limiti degli obblighi di legge. " +
+    "Per accesso, rettifica o altre richieste contatta il salone.";
 }
 
-function privacyNoticeTextEN() {
-  return (
-    " *Privacy notice (WhatsApp)*\n\n" +
-    "We use your phone number *only* to manage bookings and appointment-related messages.\n" +
-    "Operational data is stored on the salon PC; WhatsApp and Google Calendar are external services used to provide the service.\n\n" +
-    " At any time you can write: *\"privacy\"* to read this again, or *\"delete my data\"* to remove chat history.\n\n" +
-    "Contact the salon for the full privacy information and to exercise your rights."
-  );
+/** Avviso breve al primo messaggio: l'essenziale e come leggere il resto. */
+function privacyShortNotice() {
+  return `Ti risponde l'assistente automatico di ${salonProfile().name}. Uso il tuo numero e questa chat solo per gli appuntamenti: ` +
+    "scrivi *privacy* per i dettagli, *cancella dati* per eliminarli, *persona* per parlare con qualcuno.";
 }
 
 function getPrivacyText(chatId) {
-  // Se in futuro userai davvero la lingua, qui puoi leggere getLang(chatId)
   return privacyNoticeTextIT();
 }
 
@@ -86,7 +85,7 @@ async function maybeSendPrivacyNotice(client, chatId) {
     // invia se mai inviata oppure se aggiorni versione
     if (sentAt && ver >= PRIVACY_NOTICE_VERSION) return false;
 
-    const text = getPrivacyText(chatId);
+    const text = privacyShortNotice();
 
     // 1) invia prima; se fallisce non segnare come "sent"
     const __sent = await safeSend(client, chatId, text, {
@@ -172,5 +171,5 @@ function rememberService(_) { }
 
 function rememberInfoTopic(_) { }
 
-  return { chatIdToE164, privacyNoticeTextIT, privacyNoticeTextEN, getPrivacyText, isGroupChatId, chatdbDeleteEntry, markPrivacySent, maybeSendPrivacyNotice, privacyCommandKind, appendUserMessage, getRecentMessages, getLastService, getLastInfoTopic, rememberService, rememberInfoTopic };
+  return { chatIdToE164, getPrivacyText, isGroupChatId, chatdbDeleteEntry, markPrivacySent, maybeSendPrivacyNotice, privacyCommandKind, appendUserMessage, getRecentMessages, getLastService, getLastInfoTopic, rememberService, rememberInfoTopic };
 }

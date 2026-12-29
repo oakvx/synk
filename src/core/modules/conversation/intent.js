@@ -1,3 +1,4 @@
+import { findDateMismatch } from '../../util/date-parser.js';
 /**
  * conversation/intent: extracted from the booking orchestrator.
  * Dependencies are supplied by the compatibility facade (src/core/util.js).
@@ -8,7 +9,6 @@ export function createModule(dependencies, shared) {
   const {
     HYBRID_PATTERNS,
     MESSAGES,
-    __cap,
     bestServiceBySynonyms,
     config,
     fmtDate,
@@ -33,15 +33,16 @@ function isUrgencyMessage(text) {
   const s = String(text || "").toLowerCase();
 
   // parole chiave urgenza
-  const urgencyWord = /\b(urgente|urgenza|subito|prima\s+possibile|oggi\s+stesso|entro\s+oggi)\b/i.test(s);
+  const urgencyWord = /\b(urgente|urgenza|subito|oggi\s+stesso|entro\s+oggi)\b/i.test(s);
 
   // problemi tipici: rotta/spezzata/staccata, gel saltato, dolore/sangue
   const damageWord = /\b(rott[oa]|spezzat[oa]|spaccat[oa]|staccat[oa]|saltat[oa]|cadut[oa])\b/i.test(s);
   const nailContext = /\b(unghi[ae]|gel|semipermanente)\b/i.test(s);
   const injuryWord = /\b(dolor[ei]|sanguin|infiammaz|gonfi|infezion|incarnit)\b/i.test(s);
 
-  // Trigger: urgenza OR (danno+contesto) OR injury
-  if (urgencyWord) return true;
+  // "vorrei un appuntamento il prima possibile" e' una prenotazione, non un'emergenza
+  const wantsBooking = /\b(prenot\w*|appunt\w*|posto|fissare|disponibil\w*)\b/i.test(s);
+  if (urgencyWord && !wantsBooking) return true;
   if (injuryWord) return true;
   if (damageWord && nailContext) return true;
 
@@ -100,7 +101,7 @@ function __isBookingIntentText(s = "") {
 
   // segnali "data/ora" tipici della prenotazione (es. "domani alle 15", "lunedi 10:30", "23 ottobre")
   if (/\b(oggi|domani|dopodomani|stasera|stamattina|pomeriggio|sera)\b/i.test(t)) return true;
-  if (/\b(luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)\b/i.test(t)) return true;
+  if (/\b(luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)(?![\wà-ÿ])/i.test(t)) return true;
   if (/\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/.test(t)) return true;
   if (/\balle?\s*\d{1,2}(?:[\.:]\d{2})?\b/i.test(t)) return true;
   if (/\b\d{1,2}[\.:]\d{2}\b/.test(t)) return true;
@@ -118,26 +119,26 @@ function __looksLikeReviewAnswer(s = "") {
   // Normalizza e rimuovi eventuali saluti iniziali ("ciao", "buongiorno", ecc.)
   const lower = raw.toLowerCase();
   const core = lower
-    .replace(/^(?:ciao|salve|buongiorno|buonasera|buon\s*pomeriggio|buonanotte|hey|ehi|ehilà|salut|oh|ah|uh|eh|bella|bello|we|weilà|ciaone|salutone)\b[\s,!.:-]*/i, "")
+    .replace(/^(?:ciao|salve|buongiorno|buonasera|buon\s*pomeriggio|buonanotte|hey|ehi|ehilà|salut|oh|ah|uh|eh|bella|bello|we|weilà|ciaone|salutone)(?![\wà-ÿ])[\s,!.:-]*/i, "")
     .trim();
 
   // Keyword feedback (positivo/negativo) - ampliato
-  if (/\b(andat[oa]|tutto\s+(?:bene|ok|a\s+posto|perfetto|apposto)|ben(?:e|issim[oa]|one)|ottim[oa]|perfett[oa]|eccellente|fantastico|meraviglios[oa]|splendid[oa]|favolos[oa]|strepitos[oa]|grandios[oa]|magnifico|stupend[oa]|super|top|mitico|grande|fortissim[oa]|genial[ei]|alla\s+grande|di\s+lusso|bomba|spettacol(?:o|are)|pazzesc[oa]|straordinari[oa]|eccelso|impeccabile|ineccepibile|formidabile|mal[ei]|pessim[oa]|cos[iì]\s*cos[iì]|non\s+(?:bene|ok|male)|non\s+mi\s+(?:è\s+)?piaciut[oa]|non\s+mi\s+sono\s+trovat[oa]|non\s+sono\s+soddisfatt[oa]|delus[oa]|deludente|delusione|problem[ai]|difficolt[àa]|disastros[oa]|terribile|orribile|orr[eo]nd[oa]|spaventos[oa]|schifos[oa]|insufficiente|insoddisfacente|scadente|mediocre|scarso|inaccettabile|inadeguato|deprimente|frustrante|irritante|sfortunat[oa]|peccato)\b/i.test(core)) {
+  if (/\b(andat[oa]|tutto\s+(?:bene|ok|a\s+posto|perfetto|apposto)|ben(?:e|issim[oa]|one)|ottim[oa]|perfett[oa]|eccellente|fantastico|meraviglios[oa]|splendid[oa]|favolos[oa]|strepitos[oa]|grandios[oa]|magnifico|stupend[oa]|super|top|mitico|grande|fortissim[oa]|genial[ei]|alla\s+grande|di\s+lusso|bomba|spettacol(?:o|are)|pazzesc[oa]|straordinari[oa]|eccelso|impeccabile|ineccepibile|formidabile|mal[ei]|pessim[oa]|cos[iì]\s*cos[iì]|non\s+(?:bene|ok|male)|non\s+mi\s+(?:è\s+)?piaciut[oa]|non\s+mi\s+sono\s+trovat[oa]|non\s+sono\s+soddisfatt[oa]|delus[oa]|deludente|delusione|problem[ai]|difficolt[àa]|disastros[oa]|terribile|orribile|orr[eo]nd[oa]|spaventos[oa]|schifos[oa]|insufficiente|insoddisfacente|scadente|mediocre|scarso|inaccettabile|inadeguato|deprimente|frustrante|irritante|sfortunat[oa]|peccato)(?![\wà-ÿ])/i.test(core)) {
     return true;
   }
 
   // Risposte brevi tipiche ("bene grazie", "ok", "grazie mille", ecc.) - ampliato
-  if (/^(?:ok(?:ay)?|va\s+bene|bene|benissimo|d'accord[oa]|perfetto|certo|certamente|assolutamente|esatto|esattamente|s[iì]|ovvio|chiaro|capito|ricevuto|inteso|affermat(?:ivo|ivamente)|male|no|niente|nulla|negativo|cos[iì]\s*cos[iì]|mah|boh|beh|ehm|uhm|mmm|forse|non\s+so|vedr(?:emo|ò)|grazie(?:\s+(?:mille|infinite|tanto|di\s+cuore|molte))?|graziee+|grazieee+|mille\s+grazie|ti\s+ringrazio|la\s+ringrazio|vi\s+ringrazio|ringrazio|apprezzat[oa]|gentile|gentilissim[oa]|scusa|scusami|scusate|mi\s+scuso|mi\s+dispiace|peccato|spiacente|cia[ou]|a\s+presto|alla\s+prossima|ci\s+vediamo|a\s+dopo|a\s+domani|buona\s+giornata|buona\s+serata)\b/i.test(core)) {
+  if (/^(?:ok(?:ay)?|va\s+bene|bene|benissimo|d'accord[oa]|perfetto|certo|certamente|assolutamente|esatto|esattamente|s[iì]|ovvio|chiaro|capito|ricevuto|inteso|affermat(?:ivo|ivamente)|male|no|niente|nulla|negativo|cos[iì]\s*cos[iì]|mah|boh|beh|ehm|uhm|mmm|forse|non\s+so|vedr(?:emo|ò)|grazie(?:\s+(?:mille|infinite|tanto|di\s+cuore|molte))?|graziee+|grazieee+|mille\s+grazie|ti\s+ringrazio|la\s+ringrazio|vi\s+ringrazio|ringrazio|apprezzat[oa]|gentile|gentilissim[oa]|scusa|scusami|scusate|mi\s+scuso|mi\s+dispiace|peccato|spiacente|cia[ou]|a\s+presto|alla\s+prossima|ci\s+vediamo|a\s+dopo|a\s+domani|buona\s+giornata|buona\s+serata)(?![\wà-ÿ])/i.test(core)) {
     return true;
   }
 
   // Espressioni colloquiali complete
-  if (/^(?:(?:tutto|va|è\s+andato)\s+(?:bene|ok|benissimo|perfetto|alla\s+grande)|nessun\s+problema|non\s+c'è\s+(?:problema|di\s+che)|di\s+niente|figurati|ci\s+mancherebbe|ma\s+figurati|ma\s+quando\s+mai|non\s+preoccuparti|non\s+ti\s+preoccupare|tranquill[oa]|stai\s+tranquill[oa]|grazie\s+(?:a\s+te|a\s+voi|per\s+tutto)|prego|di\s+nulla|è\s+stato\s+un\s+piacere|piacer(?:e|issimo)|lieto|con\s+piacere|volentieri|certamente|assolutamente|ovviamente|naturalmente|chiaramente|sicuramente|senza\s+dubbio|certo\s+che\s+s[iì]|ma\s+certo|eccome|come\s+no|e\s+come|senz'altro)\b/i.test(core)) {
+  if (/^(?:(?:tutto|va|è\s+andato)\s+(?:bene|ok|benissimo|perfetto|alla\s+grande)|nessun\s+problema|non\s+c'è\s+(?:problema|di\s+che)|di\s+niente|figurati|ci\s+mancherebbe|ma\s+figurati|ma\s+quando\s+mai|non\s+preoccuparti|non\s+ti\s+preoccupare|tranquill[oa]|stai\s+tranquill[oa]|grazie\s+(?:a\s+te|a\s+voi|per\s+tutto)|prego|di\s+nulla|è\s+stato\s+un\s+piacere|piacer(?:e|issimo)|lieto|con\s+piacere|volentieri|certamente|assolutamente|ovviamente|naturalmente|chiaramente|sicuramente|senza\s+dubbio|certo\s+che\s+s[iì]|ma\s+certo|eccome|come\s+no|e\s+come|senz'altro)(?![\wà-ÿ])/i.test(core)) {
     return true;
   }
 
   // Cattura "bene" / "ok" / "grazie" in frasi brevi (limite aumentato a 80 caratteri)
-  if (core.length <= 80 && /\b(?:bene|benissimo|benone|ok(?:ay)?|grazie|tutto\s+(?:bene|ok|apposto|a\s+posto)|va\s+bene|va\s+tutto\s+bene|alla\s+grande|perfetto|ottimo|fantastico|eccellente|super|top|male|pessimo|cos[iì]\s*cos[iì]|non\s+male|niente\s+male|male\s+male|non\s+c'è\s+male|maluccio|malino|problema|nessun\s+problema|senza\s+problemi|tutto\s+risolto|risolto|capito|compreso|chiaro|perfettamente|d'accordo|sono\s+d'accordo)\b/i.test(core)) {
+  if (core.length <= 80 && /\b(?:bene|benissimo|benone|ok(?:ay)?|grazie|tutto\s+(?:bene|ok|apposto|a\s+posto)|va\s+bene|va\s+tutto\s+bene|alla\s+grande|perfetto|ottimo|fantastico|eccellente|super|top|male|pessimo|cos[iì]\s*cos[iì]|non\s+male|niente\s+male|male\s+male|non\s+c'è\s+male|maluccio|malino|problema|nessun\s+problema|senza\s+problemi|tutto\s+risolto|risolto|capito|compreso|chiaro|perfettamente|d'accordo|sono\s+d'accordo)(?![\wà-ÿ])/i.test(core)) {
     return true;
   }
 
@@ -201,7 +202,7 @@ function wantsEditMenu(text) {
 
 function extractInfoTopic(text) {
   const s = norm(text || "");
-  if (/\bhenne|henn[eè]\b/.test(s)) return "henné";
+  if (/\bhenne|henn[eè](?![\wà-ÿ])/.test(s)) return "henné";
   if (/\bprezz|costo|tariff\w*/.test(s)) return "prezzo";
   if (/\bdurat|quanto\s+dura\b/.test(s)) return "durata";
   if (/\bcontroindic|effetti\b/.test(s)) return "controindicazioni";
@@ -230,7 +231,7 @@ function __intentHeuristicOverride(userText) {
   // Se parla di modifiche/cancellazioni, preferisci sempre EDIT (anche se c'è un saluto in testa)
   const hasEditVerb = /\b(sposta|spostare|riprogramma|riprogrammare|cambia|cambiare|modifica|modificare|annulla|annullare|disdici|disdire|disdetta|cancella|cancellare|rinvia|rinviare|posticipa|posticipare|anticipa|anticipare|non\s+posso\s+venire|ritardo|sono\s+in\s+ritardo)\b/i.test(t);
   const mentionsAppt = /(appunt|prenot)/i.test(t);
-  if (hasEditVerb && (mentionsAppt || /\b(domani|oggi|stasera|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)\b/i.test(t))) {
+  if (hasEditVerb && (mentionsAppt || /\b(domani|oggi|stasera|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)(?![\wà-ÿ])/i.test(t))) {
     return "edit";
   }
   return null;
@@ -271,7 +272,7 @@ function looksLikeBooking(t) {
   } catch (e) { }
 
   // 2) Disponibilità/slot/posto
-  if (/\b(?:disponibilit[àa]|orari?\s+(?:liber\w*|disponibil\w*)|posti?\s+liber\w*|slot|buco)\b/i.test(s))
+  if (/\b(?:disponibilit[àa]|orari?\s+(?:liber\w*|disponibil\w*)|posti?\s+liber\w*|slot|buco)(?![\wà-ÿ])/i.test(s))
     return true;
 
   // 3) Data/orario: accetta SOLO se c'è almeno un indizio di prenotazione,
@@ -321,7 +322,7 @@ function scoreInfoIntent(txt) {
   let score = 0;
   if (/[?？]\s*$/.test(txt)) score += 1;
   if (
-    /\b(?:cos[’'` ]?e|cos[’'` ]?è|che\s+cosa|come\s+funzion\w*|informazioni?|info|spieg\w*|dettagl\w*|controindic\w*|fa\s+male|benefici|effetti)\b/.test(
+    /\b(?:cos[’'` ]?e|cos[’'` ]?è|che\s+cosa|come\s+funzion\w*|informazioni?|info|spieg\w*|dettagl\w*|controindic\w*|fa\s+male|benefici|effetti)(?![\wà-ÿ])/.test(
       s
     )
   )
@@ -596,145 +597,24 @@ function intentByHybrid(t) {
   };
 }
 
-function __weekdayIdxFromIT(token) {
-  const k = (typeof norm === "function" ? norm(token || "") : String(token || "").toLowerCase())
-    .replace(/[^a-z]/g, "");
-  const map = {
-    domenica: 0,
-    lunedi: 1,
-    martedi: 2,
-    mercoledi: 3,
-    giovedi: 4,
-    venerdi: 5,
-    sabato: 6,
-  };
-  return map[k] ?? null;
-}
-
-function __findNextValidMonthDay(baseStart, dayNum, startMonthOffset = 0) {
-  const base = baseStart instanceof Date && !Number.isNaN(baseStart.getTime()) ? new Date(baseStart) : new Date();
-  base.setHours(0, 0, 0, 0);
-  const baseY = base.getFullYear();
-  const baseM = base.getMonth();
-
-  for (let off = startMonthOffset; off < startMonthOffset + 24; off++) {
-    const mmAbs = baseM + off;
-    const y = baseY + Math.floor(mmAbs / 12);
-    const m = ((mmAbs % 12) + 12) % 12;
-    const d = new Date(y, m, dayNum, 12, 0, 0, 0);
-    // valida giorno in quel mese
-    if (d.getFullYear() === y && d.getMonth() === m && d.getDate() === dayNum) {
-      const d0 = new Date(d);
-      d0.setHours(0, 0, 0, 0);
-      if (d0 >= base) return d;
-    }
-  }
-  return null;
-}
-
-function __nextWeekdayDate(weekdayIdx, baseStart) {
-  const base = baseStart instanceof Date && !Number.isNaN(baseStart.getTime()) ? new Date(baseStart) : new Date();
-  base.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 21; i++) {
-    const d = new Date(base);
-    d.setDate(d.getDate() + i);
-    d.setHours(12, 0, 0, 0);
-    if (d.getDay() === weekdayIdx && d >= base) return d;
-  }
-  return null;
-}
-
+/** Chiede quale data si intende SOLO se giorno della settimana e data scritta si contraddicono. */
 function __buildDayMonthConfirmFromText(input, baseDate = new Date()) {
   const raw = String(input ?? "");
-  const tNorm = (typeof norm === "function" ? norm(raw) : raw.toLowerCase());
-  if (!tNorm) return null;
-
-  // se mese già esplicito (nome mese o data con / - .) non chiedere conferma
-  if (/\b(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\b/i.test(tNorm)) return null;
-  if (/\b\d{1,2}\s*[\/\-.]\s*\d{1,2}(?:\s*[\/\-.]\s*\d{2,4})?\b/.test(raw)) return null;
-
-  // relativi: già chiari
-  if (/\b(oggi|domani|dopodomani|dopo\s+domani)\b/i.test(tNorm)) return null;
-
-  // pulizia: rimuovi orari per non confondere numeri (es. "dalle 15 e 30")
-  let cleaned = String(tNorm);
-  cleaned = cleaned.replace(/\b(?:alle?|ore|h|dalle)\s*([01]?\d|2[0-3])\s*(?:[:.,h]|\s*\b(?:e|ed)\b\s*)\s*([0-5]\d)\b/gi, " ");
-  cleaned = cleaned.replace(/\b([01]?\d|2[0-3])\s*[:.,h]\s*([0-5]\d)\b/g, " ");
-  cleaned = cleaned.replace(/\s+/g, " ").trim();
-
-  // weekday + giorno
-  const mW = cleaned.match(/\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b(?:\s+|,|\.)*(?:il\s+)?([0-2]?\d|3[01])\b/i);
-  let weekdayTok = null;
-  let dayNum = null;
-
-  if (mW) {
-    weekdayTok = String(mW[1] || "");
-    dayNum = parseInt(String(mW[2] || ""), 10);
-  } else {
-    // solo numero (es. "18") o "il 18"
-    const mD = cleaned.match(/\b(?:il\s+)?([0-2]?\d|3[01])\b/);
-    if (mD) dayNum = parseInt(String(mD[1] || ""), 10);
-  }
-
-  if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 31) return null;
-
-  const base = baseDate instanceof Date && !Number.isNaN(baseDate.getTime()) ? new Date(baseDate) : new Date();
-  base.setHours(0, 0, 0, 0);
-
-  const cand1 = __findNextValidMonthDay(base, dayNum, 0);
-  if (!cand1) return null;
-
-  const baseM = base.getMonth();
-  const baseY = base.getFullYear();
-  const diff1 = (cand1.getFullYear() - baseY) * 12 + (cand1.getMonth() - baseM);
-  const cand2 = __findNextValidMonthDay(base, dayNum, diff1 + 1) || null;
-
-  const weekdayIdx = weekdayTok ? __weekdayIdxFromIT(weekdayTok) : null;
-
-  const match1 = weekdayIdx != null && cand1 ? cand1.getDay() == weekdayIdx : false;
-  const match2 = weekdayIdx != null && cand2 ? cand2.getDay() == weekdayIdx : false;
-  const show3 = weekdayIdx != null && !match1 && !match2;
-  const cand3 = show3 ? __nextWeekdayDate(weekdayIdx, base) : null;
-
-  // salva anche eventuale orario trovato nel testo originale
+  const mismatch = findDateMismatch(raw, baseDate);
+  if (!mismatch) return null;
   let preferredTime = null;
-  try {
-    preferredTime = (typeof parseTimeSmart === "function" ? parseTimeSmart(raw) : null) || (typeof parseHHMM === "function" ? parseHHMM(raw) : null) || null;
-  } catch { }
-
-  const d1 = typeof fmtDateWithWeekdayIT === "function" ? fmtDateWithWeekdayIT(cand1) : (typeof fmtDate === "function" ? fmtDate(cand1) : cand1.toLocaleDateString("it-IT"));
-  const d2 = cand2 ? (typeof fmtDateWithWeekdayIT === "function" ? fmtDateWithWeekdayIT(cand2) : (typeof fmtDate === "function" ? fmtDate(cand2) : cand2.toLocaleDateString("it-IT"))) : null;
-  const d3 = cand3 ? (typeof fmtDateWithWeekdayIT === "function" ? fmtDateWithWeekdayIT(cand3) : (typeof fmtDate === "function" ? fmtDate(cand3) : cand3.toLocaleDateString("it-IT"))) : null;
-
-  const human = weekdayTok ? `${__cap(weekdayTok)} ${dayNum}` : `${dayNum}`;
-
-  let lines = `1) ${d1}`;
-  if (d2) lines += `\n2) ${d2}`;
-  if (show3 && d3) lines += `\n3) Prossimo ${__cap(weekdayTok)}: ${d3}`;
-
-  const maxOpt = show3 ? 3 : (d2 ? 2 : 1);
-
-  const prompt =
-    ` Hai scritto: *${human}*\n` +
-    `Per evitare errori, quale data intendi?\n` +
-    `${lines}\n\n` +
-    `Rispondi con *1-${maxOpt}* oppure scrivi una data esatta (es. *18 febbraio*).\n` +
-    `0)  Annulla`;
-
+  try { preferredTime = parseTimeSmart(raw) || parseHHMM(raw) || null; } catch { }
+  const label = d => fmtDateWithWeekdayIT(d);
   return {
     awaiting: true,
-    human,
-    weekdayTok: weekdayTok || null,
-    weekdayIdx,
-    dayNum,
-    preferredTime: preferredTime || null,
-    cand1ISO: cand1 ? cand1.toISOString() : null,
-    cand2ISO: cand2 ? cand2.toISOString() : null,
-    cand3ISO: cand3 ? cand3.toISOString() : null,
-    show3: !!show3,
-    prompt,
+    preferredTime,
+    cand1ISO: mismatch.byDate.toISOString(),
+    cand2ISO: mismatch.byWeekday.toISOString(),
+    cand3ISO: null,
+    show3: false,
+    prompt: `Il giorno e la data non coincidono. Quale intendi?\n1) ${label(mismatch.byDate)}\n2) ${label(mismatch.byWeekday)}\n\nRispondi *1* o *2*, oppure scrivi un'altra data.`,
   };
 }
 
-  return { isUrgencyMessage, detectLangHeuristic, getLang, setLang, ensureLang, tr, __isBookingIntentText, __looksLikeReviewAnswer, wantsEditMenu, extractInfoTopic, composeInfoPrompt, baseCandidates, __intentHeuristicOverride, looksLikeBooking, hasBookingVerb, hasDateOrTime, scoreInfoIntent, scoreBookingIntent, primaryIntent, parseAvailabilityRequest, tokens, simRatio, fuzzyContains, hasAnyRegex, fuzzyAny, hasAnyDateOrTime, intentByHybrid, __weekdayIdxFromIT, __findNextValidMonthDay, __nextWeekdayDate, __buildDayMonthConfirmFromText };
+  return { isUrgencyMessage, detectLangHeuristic, getLang, setLang, ensureLang, tr, __isBookingIntentText, __looksLikeReviewAnswer, wantsEditMenu, extractInfoTopic, composeInfoPrompt, baseCandidates, __intentHeuristicOverride, looksLikeBooking, hasBookingVerb, hasDateOrTime, scoreInfoIntent, scoreBookingIntent, primaryIntent, parseAvailabilityRequest, tokens, simRatio, fuzzyContains, hasAnyRegex, fuzzyAny, hasAnyDateOrTime, intentByHybrid, __buildDayMonthConfirmFromText };
 }
