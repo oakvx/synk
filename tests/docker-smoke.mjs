@@ -14,14 +14,16 @@ try{
     await new Promise(resolve=>setTimeout(resolve,500));
   }
   assert.equal(login?.status,200,'Apache/login did not become ready');
-  const html=await login.text();assert.match(html,/Benvenuta in synk/);
+  const html=await login.text();assert.match(html,/Accedi a synk/);
   const cookie=login.headers.getSetCookie()[0].split(';')[0];
   const csrf=html.match(/name="csrf" value="([a-f0-9]+)"/)[1];
   for(const path of ['/.env','/package.json','/deploy/session.php','/dashboard/api/router.php','/dashboard/view.html','/setup/config.json']){
     const response=await fetch(base+path,{redirect:'manual'});assert.ok([403,404].includes(response.status),'Public private path: '+path);
   }
   assert.equal((await fetch(base+'/dashboard/assets/app.css')).status,200);
-  assert.equal((await fetch(base+'/assets/logo.svg')).status,200);
+  for(const path of ['/assets/logo.svg','/assets/synk.svg','/assets/onest.woff2','/dashboard/assets/theme.js','/dashboard/assets/island.js']){
+    assert.equal((await fetch(base+path)).status,200,'Missing public asset: '+path);
+  }
   assert.equal((await fetch(base+'/?route=db_catalog')).status,401);
   assert.equal((await fetch(base+'/bridge.php?path=%2Fstatus')).status,401);
   assert.equal((await fetch(base+'/',{method:'POST',headers:{Cookie:cookie},body:new URLSearchParams({password:'synthetic-smoke-password'})})).status,403);
