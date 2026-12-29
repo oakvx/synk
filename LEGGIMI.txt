@@ -1,4 +1,4 @@
-SYNK 1.2 RC6  |  RELEASE CANDIDATA AL COLLAUDO
+SYNK 1.3 RC1  |  RELEASE CANDIDATA AL COLLAUDO
 ================================================
 
 PRIMA DI TUTTO: leggi PRIMO_AVVIO.txt per la guida rapida di installazione.
@@ -7,7 +7,7 @@ PRIMA DI TUTTO: leggi PRIMO_AVVIO.txt per la guida rapida di installazione.
 DIRITTI D'USO E ATTIVAZIONE
   - Licenza proprietaria/source-available: non e' software open source.
   - Solo l'uso privato non commerciale di una persona fisica e' gratuito.
-    Ogni altro uso, anche nel proprio salone o per un'organizzazione senza
+    Ogni altro uso, anche nella propria attivita o per un'organizzazione senza
     utile, richiede prima un accordo commerciale scritto a titolo oneroso,
     salvo diversa autorizzazione scritta del titolare. Leggere LICENSE.md.
   - Non sono fissati prezzi o percentuali automatici sui ricavi.
@@ -16,19 +16,29 @@ DIRITTI D'USO E ATTIVAZIONE
     manuale: non esiste ancora un percorso self-service o senza verifica.
     Il file firmato non sostituisce l'accordo quando l'uso non e' privato.
 
-USO QUOTIDIANO - SALONE
+USO QUOTIDIANO
   1) Accendi il PC e accedi a Windows. Il tecnico deve aver attivato
      l'avvio automatico di Docker Desktop (non parte prima del login).
   2) Apri AVVIA_SYNK.bat, effettua il login alla dashboard.
-  3) Crea, modifica e annulla le prenotazioni SOLO nella sezione
-     Gestione appuntamenti, collegata a PostgreSQL e al controllo Calendar.
-     Le vecchie viste browser non sono distribuite nella dashboard ricostruita.
-     Se necessario puoi registrare una nuova cliente nello stesso editor.
-     Le modifiche ai dati avvengono dalla dashboard, non dai file JSON.
-  4) In Centro operativo verifica gli avvisi. Se Calendar non risponde,
-     synk rifiuta i salvataggi che richiedono una verifica del calendario.
-  5) Se compare 'PRENOTAZIONI SOSPESE' dopo un ripristino, chiama il
+  3) L'Agenda e' la prima pagina: una colonna per persona. Tocca uno spazio
+     vuoto per segnare qualcuno, tocca un foglietto per spostarlo o disdirlo.
+     Bianco: confermato. Giallo: aspetta un tuo si'. Rosso: appena arrivato.
+     Se Google Calendar non risponde synk non salva nulla e lo dice.
+     Quando sposti o disdici, synk puo' avvisare il cliente su WhatsApp.
+  4) L'isola nera in alto e' il menu. Si allarga da sola quando arriva un
+     messaggio o una prenotazione: toccala per aprire la conversazione. Se lo
+     schermo e' rivolto al pubblico spegni i messaggi da Impostazioni.
+     In Messaggi, quando scrivi tu il bot si ferma in quella chat. Un numero
+     nel menu: qualcuno chiede di te.
+  5) Se nell'isola compare "WhatsApp scollegato", toccalo e inquadra il
+     codice. Intanto l'agenda continua a funzionare.
+  6) Servizi, prezzi, persone, giorni liberi, orari e ferie: in Attivita.
+     Per approvare tu ogni prenotazione: Impostazioni, "chiedi a me".
+     Le feste nazionali sono gia' chiuse; se lavori, togli quel giorno.
+  7) Se compare l'avviso "agenda sospesa" dopo un ripristino, chiama il
      tecnico: NON tentare di forzare prenotazioni o job Calendar.
+  PC spento: i messaggi arrivati nel frattempo e ancora da leggere vengono
+  ripresi alla riaccensione, fino a due giorni prima.
 
 PER IL TECNICO (PRIMA INSTALLAZIONE)
   - Windows + Docker Desktop con WSL2; installa Docker e abilita l'avvio
@@ -36,8 +46,8 @@ PER IL TECNICO (PRIMA INSTALLAZIONE)
   - Estrai TUTTO lo ZIP in una cartella locale fissa, non condivisa o cloud.
     Non avviare i file dentro lo ZIP. Node/PHP sono nei container, non servono
     sul PC. Guida completa: deploy/PRIMI_PASSI.md.
-  - Avvia INSTALLA_SYNK.bat e premi Invio: wizard per salone, team,
-    trattamenti e orari, senza JSON manuali. Importa i tre file originali:
+  - Avvia INSTALLA_SYNK.bat e premi Invio: wizard per nome, team,
+    servizi e orari, senza JSON manuali. Importa i tre file originali:
       license.txt, license-public.pem, google-service-account.json
     Puoi trascinarli nella console o incollare il PERCORSO, non il contenuto.
     Fornisci APP_HWID della tua attivazione e ID del calendario Google.
@@ -46,14 +56,13 @@ PER IL TECNICO (PRIMA INSTALLAZIONE)
   - La password dashboard appare mascherata in una finestra locale: copia e
     rivelazione solo su clic. Non viene stampata o rigenerata. La chiusura non
     cancella la cronologia appunti/cloud Windows. Usa un gestore password.
-  - Segui Primi passi nel Centro operativo: database, attivazione, catalogo,
+  - Segui Primi passi in Impostazioni: database, attivazione, catalogo,
     WhatsApp, Calendar e backup. Anche 6/6 non attestano il collaudo reale.
   - Verifica creazione, spostamento, annullamento e sync entrante Calendar.
     Un errore Google deve bloccare la conferma.
   - Associa la sessione WhatsApp col QR, verifica riavvio e riconnessione.
-  - Abilita MULTI_BOOKING_WHATSAPP_ENABLED=1 soltanto dopo il collaudo.
-    Il bot riconosce /multi e richieste naturali esplicite per 2 servizi;
-    chiede sempre consenso e conferma prima di inserire una richiesta.
+  - Il bot prenota anche piu' servizi insieme ("taglio e piega") e chiede
+    sempre conferma con un riepilogo. MULTI_BOOKING_WHATSAPP_ENABLED=0 lo spegne.
   - AI locale Ollama opzionale con ATTIVA_AI_LOCALE.bat.
   - Crittografia del PC (BitLocker) consigliata; imposta una password Windows.
 
@@ -110,19 +119,19 @@ MANUTENZIONE (SOLO TECNICO)
     Non comprendono QR, chat WhatsApp remota,
     segreti, credenziali Google o licenze.
   - Le email anomalia sono DISATTIVATE finche' il tecnico configura
-    ALERT_EMAIL_ENABLED=1 e credenziali SMTP del salone. Nessun dato
+    ALERT_EMAIL_ENABLED=1 e credenziali SMTP dell'attivita. Nessun dato
     cliente viene inviato in tali notifiche. Non funzionano a PC spento.
   - I messaggi in chat locale sono mantenuti per CHAT_RETENTION_DAYS
     (default 90, range 7-730); dati appuntamenti e obblighi fiscali sono
     gestiti separatamente.
-  - Le richieste di cancellazione vengono registrate nel Centro operativo:
+  - Le richieste di cancellazione vengono registrate in Impostazioni, Da controllare:
     una persona deve esaminare eventuali dati su Google/WhatsApp e i tempi
     di conservazione previsti dalla normativa, PRIMA di chiuderle.
 
 ARCHITETTURA E RISCHI
   - Le vecchie prenotazioni eventualmente conservate soltanto nella
     memoria del browser NON sono importate automaticamente ne eliminate:
-    vanno confrontate con PostgreSQL prima di utilizzare RC6.
+    vanno confrontate con PostgreSQL prima di usare questa versione.
   - PostgreSQL locale nel volume Docker, dashboard PHP, bot Node/whatsapp-web.js,
     Google Calendar per le agende; Ollama facoltativo e locale.
   - Google Calendar e WhatsApp necessitano di Internet. whatsapp-web.js e' un client
@@ -137,7 +146,5 @@ PRIMA DI USARLO CON CLIENTI REALI: esegui l'intero COLLAUDO.md.
 Il codice e i test automatici NON sostituiscono un collaudo Windows/Docker,
 WhatsApp reale, Google Calendar, SMTP e restore/recovery su una macchina di prova.
 
-RC6: dashboard e strumenti ricostruiti, non recuperati dagli originali.
-Leggi RELEASE.md e COLLAUDO.md. Il report storico RC6 e' disponibile
-nel repository: docs/history/REPORT_RICOSTRUZIONE_RC6.md (non nello ZIP).
+Leggi RELEASE.md e COLLAUDO.md. Novita' di questa versione: CHANGELOG.md.
 Le dipendenze hanno avvisi di sicurezza da valutare prima di un uso reale.

@@ -31,9 +31,3 @@ test('php persistence includes multi-service sequence, authorization and normali
  assert.match(code,/INSERT INTO public\.appointment_services\(appointment_id,service_id,duration_min,sort_order\)/);
  assert.match(code,/\$pdo->beginTransaction\(\)/);
 });
-test('dashboard supports editing operator durations and multi-service selection',()=>{
- assert.match(read('dashboard/assets/management-appointments.js'),/gProDuration/);
- assert.match(read('dashboard/assets/management-appointments.js'),/gApptSvcCheck/);
- assert.match(read('dashboard/assets/management-catalog.js'),/gSvcBuffer/);
- assert.match(read('src/services/calendar-outbox-booking.js'),/string_agg\(ss\.service_name/);
-});

@@ -5,12 +5,15 @@
  */
 import { count } from '../observability/metrics.js';
 import { log } from '../core/util/logger.js';
+import { pinRelativeDays } from '../core/util/date-parser.js';
 import { deleteChatData, isChatPaused } from './salon-operations.js';
 import { isCalendarPaused } from './calendar-maintenance.js';
 import { callUs } from './salon-profile.js';
+import { takeWaitlistOffer } from './waitlist/waitlist.js';
 
 const PRIVACY = /^\s*(?:privacy|informativa)\s*$/i;
 const ERASE = /^\s*(?:cancella|elimina)\s+(?:i\s+)?(?:miei\s+)?dati\s*$|^\s*delete\s+my\s+data\s*$/i;
+const YES = /^\s*(?:s[iì]+|ok(?:ay)?|va\s+bene|lo\s+(?:voglio|prendo)|certo|confermo)[\s!.,]*(?:grazie)?[\s!.]*$/i;
 const RESET = /^\s*(?:reset|ricomincia)\s*$/i;
 
 export function createInboundHandler({ db, client, core, multiBooking, status = {} }) {
@@ -24,12 +27,14 @@ export function createInboundHandler({ db, client, core, multiBooking, status = 
     const text = (message.body || message.caption || '').trim();
     if (!text) return;
     try {
+      // Prima di tutto si registra: il salone deve poter leggere anche cio' che il bot non gestisce
+      if (!ERASE.test(text)) await core.appendUserMessage(chatId, text);
       if (PRIVACY.test(text)) { await send(chatId, getPrivacyText(chatId)); return; }
       if (ERASE.test(text)) {
         resetState(chatId);
         multiBooking?.cancel(chatId);
         try {
-          await send(chatId, 'Cancello la nostra conversazione dal PC del salone. Gli appuntamenti già presi restano validi: ' +
+          await send(chatId, 'Cancello la nostra conversazione dal nostro computer. Gli appuntamenti già presi restano validi: ' +
             `per quelli e per ogni altra richiesta sui tuoi dati ${callUs()}.`);
         } finally { await deleteChatData(db, chatId); }
         return;
@@ -46,8 +51,13 @@ export function createInboundHandler({ db, client, core, multiBooking, status = 
         await send(chatId, `Le prenotazioni automatiche sono sospese per un controllo dell'agenda. Per favore ${callUs()}.`);
         return;
       }
-      if (multiBooking && await multiBooking.handle(chatId, text)) { count('whatsapp_multi_booking_messages'); return; }
-      await handleMessage(client, chatId, text);
+      // "sì" a un posto liberato: diventa una normale richiesta di prenotazione, con tutti i suoi controlli
+      const idle = (core.getState(chatId)?.step || 'collect') === 'collect';
+      const offered = idle && YES.test(text) ? await takeWaitlistOffer(db, chatId) : null;
+      if (offered) { await handleMessage(client, chatId, offered); return; }
+      const request = pinRelativeDays(text, message.at);
+      if (multiBooking && await multiBooking.handle(chatId, request)) { count('whatsapp_multi_booking_messages'); return; }
+      await handleMessage(client, chatId, request);
       count('whatsapp_messages_processed');
     } catch (error) {
       count('whatsapp_messages_failed');

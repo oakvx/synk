@@ -12,8 +12,8 @@ Non spostare la cartella dopo l'installazione. Un'altra cartella che tenta di us
 
 - `license.txt` firmato e `license-public.pem` del titolare, più l'**HWID** associato alla tua attivazione. Non importare la chiave privata di firma.
 - `google-service-account.json` originale, scaricato dalla console Google.
-- ID del calendario del salone ed email dei calendari delle operatrici. Condividi tutti i calendari operativi con il service account, con autorizzazione a gestire gli eventi.
-- Team, trattamenti, prezzi facoltativi e orari iniziali.
+- ID del calendario principale ed email dei calendari di chi lavora con te. Condividi tutti i calendari operativi con il service account, con autorizzazione a gestire gli eventi.
+- Team, servizi, prezzi facoltativi e orari iniziali.
 
 La licenza è proprietaria/source-available: solo uso privato personale non commerciale gratuito; ogni altro uso richiede prima un accordo commerciale scritto, salvo diversa autorizzazione scritta. Anche l'attivazione privata gratuita richiede firma/HWID, con emissione manuale: il wizard non rilascia licenze né sceglie automaticamente la gratuità.
 
@@ -24,21 +24,21 @@ Per configurare il programma usa soltanto **`INSTALLA_SYNK.bat`**. Per gli avvii
 Apri `INSTALLA_SYNK.bat`; premi **Invio** per **1 — Installa/riprendi**. Il wizard:
 
 1. controlla Docker locale, Compose e motore Linux; può avviare Docker Desktop e attende che sia pronto;
-2. chiede nome salone, operatrici, trattamenti, abilitazioni e orari, senza farti modificare JSON;
+2. chiede nome, persone, servizi, abilitazioni e orari, senza farti modificare JSON;
 3. importa i tre file privati: puoi trascinare il file originale nella console o incollare il **percorso**, mai il contenuto;
 4. prepara `.env` e segreti casuali solo dove mancano, senza cambiare la password di un database esistente;
 5. prepara le immagini e verifica configurazione, chiave pubblica, firma/HWID e formato delle credenziali Google;
 6. avvia i servizi, attende gli endpoint locali e apre dashboard e finestra credenziali.
 
-La preparazione iniziale può richiedere diversi minuti. Se annulli, i file completati restano e puoi riprendere. Il configuratore non ripopola il catalogo a ogni avvio: dopo il primo import modifica team, trattamenti e orari dalla dashboard.
+La preparazione iniziale può richiedere diversi minuti. Se annulli, i file completati restano e puoi riprendere. Il configuratore non ripopola il catalogo a ogni avvio: dopo il primo import modifica team, servizi e orari dalla dashboard.
 
 **Password:** la finestra la mostra mascherata. Rivelazione e copia richiedono un tuo clic. Non viene stampata né rigenerata. Alla chiusura si tenta di cancellare dagli appunti solo il valore copiato da quella finestra, se è ancora quello; **non vengono cancellate la cronologia appunti o la sincronizzazione cloud di Windows**. Conservala in un gestore password.
 
 ## 4. Completa “Primi passi” nella dashboard
 
-Accedi a `http://127.0.0.1:8080/`. Nel Centro operativo trovi sei controlli: **database, attivazione, catalogo, WhatsApp, Calendar e backup**.
+Accedi a `http://127.0.0.1:8080/`. In Impostazioni, Primi passi, trovi sei controlli: **database, attivazione, catalogo, WhatsApp, Calendar e backup**.
 
-- Associa WhatsApp dalla sezione Conversazioni. Passando da OpenWA serve un nuovo QR; lascia intatti i vecchi file e non avviare due bot sullo stesso account.
+- Associa WhatsApp da Impostazioni. Passando da OpenWA serve un nuovo QR; lascia intatti i vecchi file e non avviare due bot sullo stesso account.
 - Verifica Calendar con calendari di prova: creazione, spostamento, annullamento, eventi esterni e indisponibilità di rete.
 - Segui gli avvisi sui backup. “Recente” riguarda solo i metadati di un dump finale compatibile: non attesta checksum, restore o copia esterna cifrata.
 - Anche sei controlli completati **non certificano produzione o collaudo**. Firma `COLLAUDO.md` solo dopo prove reali sul PC di prova.
@@ -80,6 +80,6 @@ Il report **non viene caricato o inviato automaticamente**. Rileggilo e condivid
 - Non aprire porte sulla LAN e non usare un Docker remoto. Dashboard e API restano sul PC.
 - I backup automatici sono dump PostgreSQL locali, circa ogni 24 ore con retention 14 giorni. Staging, verifica strutturale e SHA256 evitano di pubblicare come finale una copia interrotta; non sostituiscono restore e copia esterna cifrata. Non comprendono segreti o profili WhatsApp.
 - Per export, aggiornamento e restore usa gli entrypoint tecnici descritti in `LEGGIMI.txt` e `RELEASE.md`. Dopo un restore non rimuovere il blocco Calendar e non ripetere automaticamente vecchi job.
-- “PRENOTAZIONI SOSPESE” prevale sui normali avvii: serve riconciliazione tecnica, non un altro clic su Installa.
+- L’avviso “agenda sospesa” prevale sui normali avvii: serve riconciliazione tecnica, non un altro clic su Installa.
 
 **Limiti ancora aperti:** collaudo Windows/Docker Desktop/WSL2 e sandbox Chromium sul PC destinatario, prova interattiva della finestra, Google/WhatsApp reali, SMTP se richiesto, restore/recovery e USB BitLocker. Restano anche i rilievi delle dipendenze da valutare. Il wizard riduce i passaggi manuali, non li trasforma in una certificazione di idoneità.

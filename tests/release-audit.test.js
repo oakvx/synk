@@ -7,7 +7,7 @@ import {readClientDetails} from '../src/services/salon-operations.js';
 function windowDates(){const start=new Date(Date.now()+24*3600e3);const end=new Date(Date.now()+48*3600e3);return {earliestAt:start.toISOString(), latestAt:end.toISOString()};}
 test('waiting list does not accept generic requests without a real treatment',async()=>{
  const db={async query(){throw new Error('No DB query should happen before validation');}};
- await assert.rejects(addToWaitlist(db,{chatId:'393331234567@c.us',consent:true,...windowDates()}),/Trattamento obbligatorio/);
+ await assert.rejects(addToWaitlist(db,{chatId:'393331234567@c.us',consent:true,...windowDates()}),/Servizio obbligatorio/);
 });
 test('waiting list checks service and operator permissions before enrolling',async()=>{
  const queries=[];const db={async query(sql,args){queries.push({sql,args});
@@ -36,15 +36,6 @@ test('operator selections come from active database entities',async()=>{
  assert.deepEqual(result,{services:[],professionals:[]});
  assert.ok(sql.every(q=>q.includes('is_active=true')));
 });
-test('dashboard does not pretend local settings change database backup frequency',()=>{
- const html=fs.readFileSync(new URL('../dashboard/view.html',import.meta.url),'utf8');
- assert.ok(!html.includes('id="settingsBackup"'));
- assert.ok(html.includes('id="synkWaitService"'));
- assert.ok(html.includes('id="synkWaitWithdraw"'));
- const bridge=fs.readFileSync(new URL('../bridge.php',import.meta.url),'utf8');
- assert.ok(bridge.includes("'/api/waitlist/options'"));
-});
-
 test('salon closed dates are selected as ISO dates for PostgreSQL DATE compatibility',()=>{
  const code=fs.readFileSync(new URL('../src/services/gcal.js',import.meta.url),'utf8');
  assert.match(code,/SELECT to_char\(day, 'YYYY-MM-DD'\) AS day FROM public\.salon_closed_dates/);

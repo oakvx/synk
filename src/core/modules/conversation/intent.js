@@ -210,7 +210,7 @@ function extractInfoTopic(text) {
 }
 
 function composeInfoPrompt(service = null, topic = null) {
-  const head = `Sei l'assistente di un salone. Rispondi in italiano, chiaro e utile per i clienti.`;
+  const head = `Sei l'assistente di un'attività che lavora su appuntamento. Rispondi in italiano, chiaro e utile per i clienti.`;
   const ctxS = service ? `Servizio: ${service}.` : "";
   const ctxT = topic ? `Topic: ${topic}.` : "";
   const rules = [

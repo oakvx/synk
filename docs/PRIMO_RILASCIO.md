@@ -1,7 +1,7 @@
 # Primo rilascio synk e pubblicazioni automatiche
 
 Stato al **9 novembre 2026**. Il progetto è ancora
-`1.2.0-rc.6`, **solo collaudo**. La CI non equivale a un test su
+`1.3.0-rc.1`, **solo collaudo**. La CI non equivale a un test su
 Windows/Docker Desktop con i provider reali.
 
 ## Schema di pubblicazione
@@ -12,10 +12,10 @@ si occupa automaticamente di:
 
 | Evento | Cosa genera | Visibilità |
 | --- | --- | --- |
-| Ogni push/merge su `master` | Tag `v1.2.0-rc.6-commit.<SHA40>`, ZIP + checksum + manifest | **Prerelease pubblica** |
-| Ogni lunedì alle **06:17 UTC** | Tag `v1.2.0-rc.6-weekly.AAAAwSS` dall'ultimo commit di `master` | **GitHub Release pubblica**, indicata come RC di collaudo, non "Latest" |
+| Ogni push/merge su `master` | Tag `v1.3.0-rc.1-commit.<SHA40>`, ZIP + checksum + manifest | **Prerelease pubblica** |
+| Ogni lunedì alle **06:17 UTC** | Tag `v1.3.0-rc.1-weekly.AAAAwSS` dall'ultimo commit di `master` | **GitHub Release pubblica**, indicata come RC di collaudo, non "Latest" |
 | Avvio manuale `artifacts-only` | ZIP, checksum e manifest come artifact della CI | Senza pubblicazione |
-| Avvio manuale `draft-rc` | Bozza del tag canonico `v1.2.0-rc.6` | **Bozza non pubblica** |
+| Avvio manuale `draft-rc` | Bozza del tag canonico `v1.3.0-rc.1` | **Bozza non pubblica** |
 
 La pubblicazione automatica avviene **solo dopo** che sono riusciti tutti
 i job Node.js 22/24, PHP/PostgreSQL, Windows PowerShell, Docker e i controlli
@@ -33,10 +33,10 @@ attivazioni e non fa promozioni automatiche a una versione stabile.
 
 ## Che cosa contiene il download
 
-- `synk-1.2.0-rc.6.zip` — contenuto piatto, con
+- `synk-1.3.0-rc.1.zip` — contenuto piatto, con
   `INSTALLA_SYNK.bat` e `AVVIA_SYNK.bat`, dashboard,
   bot, Docker/Compose, guide, licenza.
-- `synk-1.2.0-rc.6.zip.sha256` — controllo dell'integrità.
+- `synk-1.3.0-rc.1.zip.sha256` — controllo dell'integrità.
 - `RELEASE-MANIFEST.json` — sorgente esatta e hash dei file.
 
 Non sono inclusi licenze cliente, QR, sessioni WhatsApp,

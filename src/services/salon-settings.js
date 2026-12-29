@@ -4,6 +4,7 @@ export const SETTINGS = Object.freeze({
  salon_address:{max:200},
  review_url:{max:300, pattern:/^https:\/\/[^\s]+$/},
  appointment_notice:{max:500}, ai_info_disclaimer:{max:300},
+ booking_approval:{max:1, pattern:/^[01]$/},
 });
 /** Il nome e' obbligatorio; gli altri campi si possono svuotare per toglierli dai messaggi. */
 export function validateSetting(key,value) {

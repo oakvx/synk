@@ -14,7 +14,7 @@ try {
     Invoke-Compose -Arguments @('exec','-T','postgres','sh','-c','psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM public.calendar_sync_cursors;"') | Out-Null
     # Remove only after services and DB are ready, with the explicit human sign-off.
     Remove-Item -LiteralPath $flag -Force
-    Write-Host 'Sospensione rimossa. Attendi una nuova sincronizzazione entrante e controlla il Centro operativo.'
+    Write-Host 'Sospensione rimossa. Attendi una nuova sincronizzazione entrante e controlla Impostazioni, Da controllare.'
     Write-Warning 'I job attention restano da esaminare. Non significa che tutti i conflitti siano risolti.'
 } catch { Write-Error $_ -ErrorAction Continue; exit 1 }
 finally { Exit-SynkMaintenance $mutex }

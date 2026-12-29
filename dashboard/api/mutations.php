@@ -24,6 +24,17 @@ function synk_boolean(mixed $value): string {
     if (!is_bool($value)) throw new SynkHttpError(422, 'invalid_active');
     return $value ? 'true' : 'false';
 }
+/** Come le clienti chiamano il trattamento su WhatsApp: "taglio, tagliare i capelli". */
+function synk_synonyms(mixed $value): array {
+    if (!is_string($value) || strlen($value) > 1000) throw new SynkHttpError(422, 'invalid_synonyms');
+    $words = [];
+    foreach (preg_split('/[,;\n]+/', $value) as $word) {
+        $word = trim(preg_replace('/\s+/', ' ', $word));
+        if ($word !== '') $words[mb_strtolower($word)] = synk_text($word, 'synonyms', 80);
+    }
+    if (count($words) > 30) throw new SynkHttpError(422, 'invalid_synonyms');
+    return array_values($words);
+}
 function synk_save_service(PDO $pdo, array $body): array {
     $id = isset($body['id']) ? synk_int($body['id'], 'service_id') : null;
     $name = synk_text($body['name'] ?? null, 'service_name');
@@ -33,8 +44,15 @@ function synk_save_service(PDO $pdo, array $body): array {
     if ($price === '') $price = null;
     if ($price !== null && (!is_scalar($price) || !preg_match('/^\d{1,7}(?:\.\d{1,2})?$/D', (string)$price))) throw new SynkHttpError(422, 'invalid_price');
     $active = synk_boolean($body['active'] ?? true);
+    $synonyms = array_key_exists('synonyms', $body) ? synk_synonyms($body['synonyms']) : null;
+    $pdo->beginTransaction();
     if ($id === null) $id = (int)synk_query($pdo, 'INSERT INTO public.services(service_name,default_duration_min,buffer_after_min,base_price,is_active) VALUES(?,?,?,?,?::boolean) RETURNING service_id', [$name,$duration,$buffer,$price,$active])->fetchColumn();
     elseif (!synk_query($pdo, 'UPDATE public.services SET service_name=?,default_duration_min=?,buffer_after_min=?,base_price=?,is_active=?::boolean,updated_at=now() WHERE service_id=? RETURNING service_id', [$name,$duration,$buffer,$price,$active,$id])->fetchColumn()) throw new SynkHttpError(404, 'service_not_found');
+    if ($synonyms !== null) {
+        synk_query($pdo, 'DELETE FROM public.service_synonyms WHERE service_id=?', [$id]);
+        foreach ($synonyms as $synonym) synk_query($pdo, 'INSERT INTO public.service_synonyms(service_id,synonym) VALUES(?,?)', [$id,$synonym]);
+    }
+    $pdo->commit();
     return ['id'=>$id];
 }
 function synk_save_professional(PDO $pdo, array $body): array {
@@ -51,6 +69,14 @@ function synk_save_professional(PDO $pdo, array $body): array {
         $busy = synk_query($pdo, "SELECT 1 FROM public.appointments WHERE professional_id=? AND end_time>now() AND status IN ('pending','confirmed') LIMIT 1", [$id])->fetchColumn();
         if ($busy && (!in_array($email, $existing, true) || $active === 'false')) throw new SynkHttpError(409, 'move_future_appointments_before_calendar_change');
         if (!synk_query($pdo, 'UPDATE public.professionals SET full_name=?,email=?,is_active=?::boolean,updated_at=now() WHERE professional_id=? RETURNING professional_id', [$name,$email,$active,$id])->fetchColumn()) throw new SynkHttpError(404, 'professional_not_found');
+    }
+    if (array_key_exists('daysOff', $body)) {
+        $days = $body['daysOff'];
+        if (!is_array($days) || !array_is_list($days) || count($days) > 7) throw new SynkHttpError(422, 'invalid_days_off');
+        synk_query($pdo, 'DELETE FROM public.professional_unavailable_weekdays WHERE professional_id=?', [$id]);
+        foreach (array_unique(array_map(static fn($day) => synk_int($day, 'days_off', 1, 7), $days)) as $day) {
+            synk_query($pdo, 'INSERT INTO public.professional_unavailable_weekdays(professional_id,weekday) VALUES(?,?)', [$id,$day]);
+        }
     }
     synk_query($pdo, 'DELETE FROM public.professional_emails WHERE professional_id=? AND email<>?', [$id,$email]);
     synk_query($pdo, 'INSERT INTO public.professional_emails(professional_id,email) VALUES(?,?) ON CONFLICT(professional_id,email) DO NOTHING', [$id,$email]);

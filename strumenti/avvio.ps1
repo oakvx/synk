@@ -26,7 +26,7 @@ function Start-SynkServices {
         Write-Host 'Avvio synk con le immagini gia installate. Nessun aggiornamento o download automatico...'
         Invoke-Compose -Arguments @('up','-d','--no-build','--pull','never')
         Wait-SynkHealth -Seconds $HealthSeconds
-        Write-Host 'Dashboard raggiungibile. Verifica WhatsApp, Calendar e backup nel Centro operativo.'
+        Write-Host 'Dashboard raggiungibile. Verifica WhatsApp, Calendar e backup in Impostazioni, Primi passi.'
         if (-not $NoBrowser) { Start-Process 'http://127.0.0.1:8080/' }
     } finally { Exit-SynkMaintenance $mutex }
 }

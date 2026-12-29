@@ -223,7 +223,7 @@ export function createModule(dependencies) {
 
   // Contatto diretto
   if (textRaw && /^(numero|telefono|chiamare|contatto diretto|parlare con qualcuno)[\s!.]*/i.test(textRaw.trim())) {
-    await reply(client, chatId, `${salonProfile().phone ? `Il nostro numero è ${salonProfile().phone}.` : 'Il numero lo trovi sul profilo del salone.'} Se preferisci, puoi prenotare anche qui.`);
+    await reply(client, chatId, `${salonProfile().phone ? `Il nostro numero è ${salonProfile().phone}.` : 'Il numero lo trovi sul nostro profilo.'} Se preferisci, puoi prenotare anche qui.`);
     return { handled: true, textRaw, state };
   }
 
@@ -241,8 +241,8 @@ export function createModule(dependencies) {
       'Posso aiutarti così:\n\n' +
       '• *prenota* per un nuovo appuntamento\n' +
       '• *modifica* o *disdici* per uno già preso\n' +
-      '• *info* per trattamenti e prezzi\n' +
-      '• *orari* e *indirizzo* del salone\n' +
+      '• *info* per servizi e prezzi\n' +
+      '• *orari* e *indirizzo*\n' +
       '• *persona* se vuoi parlare con qualcuno'
     );
     return { handled: true, textRaw, state };

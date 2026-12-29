@@ -94,6 +94,34 @@ test('clients without past appointments are listed and duplicate contacts rollba
   assert.equal((await request('db_client_create',{method:'POST',body:{name:'Duplicate synthetic',phone:'390000111222'}})).status,409);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM public.clients')).rows[0].n,2);
 });
+test('italian phone numbers are stored the way WhatsApp needs them, and an existing owner is named',async()=>{
+  const save=(route,body)=>request(route,{method:'POST',body});
+  const created=await save('db_client_create',{name:'Ada Po',phone:'333 111 2233'});
+  assert.equal(created.status,201);assert.equal(created.data.phone,'393331112233');
+  const contacts=await pool.query('SELECT type,value FROM public.client_contacts WHERE client_id=$1 ORDER BY type',[created.data.id]);
+  assert.deepEqual(contacts.rows,[{type:'phone',value:'393331112233'},{type:'whatsapp_chat',value:'393331112233@c.us'}]);
+  const same=await save('db_client_create',{name:'Ada',phone:'+39 333.1112233'});
+  assert.equal(same.status,409);assert.deepEqual(same.data,{error:'client_phone_exists',client:{id:created.data.id,name:'Ada Po'}});
+  for(const [typed,stored] of [['0536 800900','390536800900'],['0041 79 123 45 67','41791234567'],['3921234567','393921234567'],['']]){
+    const result=await save('db_client_update',{id:created.data.id,name:'Ada Po',phone:typed});
+    assert.equal(result.status,200);assert.equal(result.data.phone,stored??'');
+  }
+  assert.equal((await save('db_client_update',{id:created.data.id,name:'Ada Po',phone:'abc'})).status,422);
+  await save('db_client_update',{id:created.data.id,name:'Ada Poli',phone:'3331112233'});
+  assert.equal((await fetch(base+'/?route=db_clients&q=1112233',{headers:{Cookie:cookie}}).then(r=>r.json())).clients[0].full_name,'Ada Poli');
+  await pool.query('DELETE FROM public.clients WHERE client_id=$1',[created.data.id]);
+});
+test('treatment synonyms and weekly days off are editable',async()=>{
+  const save=(route,body)=>request(route,{method:'POST',body});
+  const service=(await save('db_service_save',{name:'Taglio donna',durationMin:45,bufferAfterMin:0,price:'35',active:true,synonyms:'taglio, Tagliare i capelli;taglio'})).data.id;
+  const pro=(await save('db_professional_save',{name:'Lia Blu',email:'lia@example.com',active:true,daysOff:[3,1,3]})).data.id;
+  const {data}=await request('db_catalog');
+  assert.deepEqual(data.services.find(s=>s.service_id===service).synonyms.split(', ').sort(),['Tagliare i capelli','taglio']);
+  assert.equal(data.professionals.find(p=>p.professional_id===pro).days_off,'1,3');
+  assert.equal((await save('db_professional_save',{id:pro,name:'Lia Blu',email:'lia@example.com',active:true,daysOff:[8]})).status,422);
+  assert.equal((await request('db_catalog')).data.professionals.find(p=>p.professional_id===pro).days_off,'1,3','rollback completo');
+  await pool.query('DELETE FROM public.professionals WHERE professional_id=$1',[pro]);await pool.query('DELETE FROM public.services WHERE service_id=$1',[service]);
+});
 test('external Calendar failure/conflict cannot commit an appointment or outbox job',async()=>{
   const body={clientId:ids.client,professionalId:ids.pro,serviceIds:[ids.service],startTime:'2099-01-15T09:30'};
   for(const status of [503,409]){gateStatus=status;assert.equal((await request('db_appointment_save',{method:'POST',body})).status,status);}
@@ -144,4 +172,33 @@ test('first-run checklist proxy keeps login, token, origin and read-only method 
   assert.equal((await response.json()).productionReady,false);assert.equal(calls.at(-1).token,adminToken);
   assert.equal((await fetch(url,{method:'POST',headers:{Cookie:cookie,'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:'{}'})).status,405);
   assert.equal((await fetch(url,{headers:{Cookie:cookie,Origin:'https://attacker.invalid'}})).status,403);
+});
+/** Un appuntamento gia' allineato con Google, a un certo numero di minuti da adesso. */
+async function appointmentAt(minutes,status='confirmed'){
+  const id=Number((await pool.query(`INSERT INTO public.appointments(client_id,professional_id,service_id,start_time,end_time,status)
+    VALUES($1,$2,$3,now()+$4*interval '1 minute',now()+($4+30)*interval '1 minute',$5) RETURNING appointment_id`,[ids.client,ids.pro,ids.service,minutes,status])).rows[0].appointment_id);
+  await pool.query("INSERT INTO public.appointment_calendar(appointment_id,provider,event_id,calendar_id) VALUES($1,'gcal',$2,'operator@example.com')",[id,'evt'+id]);
+  const change=async status=>{const {updated_at}=(await pool.query('SELECT updated_at::text FROM public.appointments WHERE appointment_id=$1',[id])).rows[0];
+    return request('db_appointment_cancel',{method:'POST',body:{id,updatedAt:updated_at,status}});};
+  return {id,change,status:async()=>(await pool.query('SELECT status FROM public.appointments WHERE appointment_id=$1',[id])).rows[0].status};
+}
+test('a pending request can be accepted, and acceptance rechecks Google first',async()=>{
+  const row=await appointmentAt(3000,'pending');
+  gateStatus=409;assert.equal((await row.change('confirmed')).data.error,'calendar_slot_occupied');assert.equal(await row.status(),'pending');
+  gateStatus=200;assert.equal((await row.change('confirmed')).status,200);assert.equal(await row.status(),'confirmed');
+  assert.equal(calls.at(-1).body.appointmentId,row.id,'il proprio evento non conta come impegno');
+});
+test('a job can be closed once it has started, not before, and that frees the slot',async()=>{
+  assert.equal((await (await appointmentAt(4000)).change('completed')).data.error,'cannot_complete_future_appointment');
+  const row=await appointmentAt(-10);
+  assert.equal((await row.change('completed')).status,200);assert.equal(await row.status(),'completed');
+  const missed=await appointmentAt(-5);
+  assert.equal((await missed.change('no_show')).status,200);assert.equal(await missed.status(),'no_show');
+});
+test('live feed and customer notices go through the authenticated bridge only with their own method',async()=>{
+  const call=(path,init={})=>fetch(base+'/bridge.php?path='+encodeURIComponent(path),{...init,headers:{Cookie:cookie,'X-CSRF-Token':csrf,'Content-Type':'application/json'}});
+  await call('/api/live?after=1.2.3');assert.equal(calls.at(-1).path,'/api/live?after=1.2.3');
+  await call('/api/appointments/notify',{method:'POST',body:'{"id":1,"kind":"moved"}'});assert.deepEqual([calls.at(-1).path,calls.at(-1).body],['/api/appointments/notify',{id:1,kind:'moved'}]);
+  assert.equal((await call('/api/appointments/notify')).status,405);
+  assert.equal((await fetch(base+'/bridge.php?path=%2Fapi%2Flive')).status,401);
 });

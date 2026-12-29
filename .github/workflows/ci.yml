@@ -36,7 +36,7 @@ jobs:
         run: node --test tests/integration/backup-loop.mjs
       - name: Offline documentation, assets and licensing consistency
         if: matrix.node == 22
-        run: python3 docs/readme/check-assets.py
+        run: python3 docs/check-docs.py
       - name: Dependency audit (critical blocks; other findings require review)
         if: matrix.node == 22
         run: npm run audit:release

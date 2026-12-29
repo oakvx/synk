@@ -1,6 +1,6 @@
 /**
  * conversation/next-step: guarda cosa manca alla prenotazione e lo chiede, sempre nello stesso
- * ordine: trattamento, giorno, ora. Il nome e il riepilogo arrivano dopo, in handle-message.
+ * ordine: servizio, giorno, ora. Il nome e il riepilogo arrivano dopo, in handle-message.
  * E' l'unico posto che decide la domanda successiva.
  */
 export function createModule(dependencies) {

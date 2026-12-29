@@ -47,7 +47,7 @@ export async function sendOperationalAlert({type,occurredAt},config){
     tls:{rejectUnauthorized:true},connectionTimeout:10000,socketTimeout:12000});
   try {
     await transport.sendMail({from:config.from,to:config.to,subject:'synk · problema operativo',
-      text:`synk ha rilevato: ${type}\nOra: ${occurredAt}\nApri il Centro operativo sul PC del salone.\nNessun dato cliente incluso.`});
+      text:`synk ha rilevato: ${type}\nOra: ${occurredAt}\nApri synk sul computer di synk: Impostazioni, Da controllare.\nNessun dato cliente incluso.`});
   } finally {transport.close();}
   return true;
 }

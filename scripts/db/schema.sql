@@ -147,6 +147,9 @@ CREATE TABLE IF NOT EXISTS public.appointments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (end_time > start_time)
 );
+-- Il vecchio bot scriveva "attesa": lo stato e' uno solo, "pending" (posto tenuto, da confermare).
+UPDATE public.appointments SET status='pending' WHERE lower(status)='attesa';
+CREATE INDEX IF NOT EXISTS ix_appointments_updated_at ON public.appointments(updated_at);
 CREATE INDEX IF NOT EXISTS ix_appointments_start_time ON public.appointments(start_time);
 CREATE INDEX IF NOT EXISTS ix_appointments_professional_time
   ON public.appointments(professional_id, start_time);

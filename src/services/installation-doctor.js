@@ -73,12 +73,12 @@ export function inspectInstallation({root = process.cwd(), container = false, en
   } catch { add('google_credentials','fail','Credenziali Google','Importa il JSON originale del service account con chiave RSA valida. Non incollarlo nei log.'); }
   try {
     const source = smallFile(files.config);
-    if (fs.existsSync(files.marker)) add('salon_config','pass','Configurazione salone','Gia importata: team, trattamenti e orari si modificano dalla dashboard, non dal file iniziale.');
+    if (fs.existsSync(files.marker)) add('salon_config','pass','Configurazione iniziale','Gia importata: team, servizi e orari si modificano dalla dashboard, non dal file iniziale.');
     else {
       const issues = validateSalonConfig(JSON.parse(source));
-      add('salon_config', issues.length ? 'fail' : 'pass','Configurazione salone',issues.length ? issues.slice(0,6).map(issue => issue.field + ': ' + issue.message).join(' ') : 'Team, trattamenti, abilitazioni e orari iniziali validi.');
+      add('salon_config', issues.length ? 'fail' : 'pass','Configurazione iniziale',issues.length ? issues.slice(0,6).map(issue => issue.field + ': ' + issue.message).join(' ') : 'Team, servizi, abilitazioni e orari iniziali validi.');
     }
-  } catch { add('salon_config','fail','Configurazione salone','Completa la configurazione guidata: serve setup/config.json leggibile e valido.'); }
+  } catch { add('salon_config','fail','Configurazione iniziale','Completa la configurazione guidata: serve setup/config.json leggibile e valido.'); }
   add('live_acceptance','warn','Collaudo reale ancora necessario','Questi controlli offline non provano WhatsApp, condivisione Calendar, SMTP, installazione Windows o ripristino dei backup.');
   return {schema:1,scope:'offline',checkedAt:new Date(now).toISOString(),readyForBootstrap:checks.every(check => check.status !== 'fail'),productionReady:false,checks};
 }

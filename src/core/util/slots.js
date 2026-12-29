@@ -58,7 +58,7 @@ export function subtractInterval(intervals, [from, to]) {
 
 /**
  * Inizi possibili: ogni `stepMin` dall'apertura, piu' subito dopo ogni impegno, cosi' un
- * trattamento da 45 minuti si puo' prenotare alle 10:00 e non restano buchi morti in agenda.
+ * servizio da 45 minuti si puo' prenotare alle 10:00 e non restano buchi morti in agenda.
  */
 export function freeStarts({ open, busy, durationMin, stepMin = 30, notBefore = 0 }) {
   const duration = durationMin * MINUTE, step = stepMin * MINUTE;

@@ -12,7 +12,7 @@ Scaricare lo ZIP `synk-<versione>.zip`, piatto, leggere prima
 file `.zip.sha256` proveniente da questo canale fidato. Il checksum rileva
 corruzioni ma non è una firma digitale di autenticità. Il manifest contiene
 commit sorgente e hash di ogni file. Non sono incluse credenziali, sessioni o dati
-cliente: configurarli solo sul PC del salone.
+cliente: configurarli solo sul PC dell'attività.
 
 ### Licenza e attivazione
 

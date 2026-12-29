@@ -46,7 +46,7 @@ try {
     foreach ($dir in @('secrets','setup','runtime/config','runtime/session','runtime/backups')) { New-Item -ItemType Directory -Force -Path (Join-Path $script:SynkRoot $dir) | Out-Null }
     foreach ($dir in @('secrets','runtime','setup')) { Protect-LocalPath (Join-Path $script:SynkRoot $dir) -Directory }
     $databaseExists = Test-SynkDatabaseVolume
-    Write-Host '[2/6] Team, trattamenti e orari (nessuna modifica manuale del JSON)...'
+    Write-Host '[2/6] Team, servizi e orari (nessuna modifica manuale del JSON)...'
     Initialize-SynkSalonConfiguration -Reconfigure:$Reconfigure
     Write-Host '[3/6] Importazione dei file privati...'
     Initialize-SynkCredentials

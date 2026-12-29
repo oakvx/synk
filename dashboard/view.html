@@ -1,95 +1,165 @@
 <!doctype html>
 <html lang="it">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="csrf-token" content="{{CSRF_TOKEN}}"><meta name="synk-version" content="{{VERSION}}">
-  <title>synk · Il tuo salone, in sintonia</title><link rel="icon" href="/assets/logo.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{CSRF_TOKEN}}">
+  <meta name="synk-version" content="{{VERSION}}">
+  <title>synk</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <link rel="preload" href="/assets/onest.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/dashboard/assets/theme.js"></script>
   <link rel="stylesheet" href="/dashboard/assets/app.css">
   <script defer src="/dashboard/assets/app.js"></script>
-  <script defer src="/dashboard/assets/management-appointments.js"></script>
-  <script defer src="/dashboard/assets/management-catalog.js"></script>
-  <script defer src="/dashboard/assets/operations.js"></script>
+  <script defer src="/dashboard/assets/island.js"></script>
+  <script defer src="/dashboard/assets/agenda.js"></script>
+  <script defer src="/dashboard/assets/booking.js"></script>
+  <script defer src="/dashboard/assets/messages.js"></script>
+  <script defer src="/dashboard/assets/clients.js"></script>
+  <script defer src="/dashboard/assets/waitlist.js"></script>
+  <script defer src="/dashboard/assets/business.js"></script>
   <script defer src="/dashboard/assets/onboarding.js"></script>
-  <script defer src="/dashboard/assets/analytics.js"></script>
+  <script defer src="/dashboard/assets/settings.js"></script>
+  <script defer src="/dashboard/assets/live.js"></script>
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="#overview"><img src="/assets/logo.svg" alt="" width="36" height="36"><span>synk<span class="brand-dot">.</span></span></a>
-    <p class="nav-label">IL TUO SPAZIO DI LAVORO</p>
-    <nav aria-label="Navigazione principale">
-      <button data-page="overview" class="active"><span aria-hidden="true">◈</span> Centro operativo</button>
-      <button data-page="appointments"><span aria-hidden="true">▦</span> Appuntamenti</button>
-      <button data-page="clients"><span aria-hidden="true">◎</span> Clienti</button>
-      <button data-page="chats"><span aria-hidden="true">▤</span> Conversazioni</button>
-      <p class="nav-label">ORGANIZZAZIONE</p>
-      <button data-page="catalog"><span aria-hidden="true">◇</span> Trattamenti e team</button>
-      <button data-page="schedule"><span aria-hidden="true">◷</span> Orari e assenze</button>
-      <button data-page="waitlist"><span aria-hidden="true">≋</span> Lista d’attesa</button>
-      <button data-page="settings"><span aria-hidden="true">⚙</span> Impostazioni e backup</button>
+  <a class="skip" href="#main">Vai al contenuto</a>
+
+  <!-- l'isola: menu, messaggi in arrivo, avvisi. i moduli (#sheet) si aprono da qui -->
+  <header class="island" id="island">
+    <nav class="layer is-on" data-layer="nav" aria-label="Pagine">
+      <a class="island-logo" href="#agenda"><img src="/assets/simbolo-su-nero.svg" alt="synk" width="28" height="36"></a>
+      <a href="#agenda" data-page="agenda">Agenda</a>
+      <a href="#messaggi" data-page="messaggi">Messaggi <b id="navMessages" class="count" hidden></b></a>
+      <a href="#clienti" data-page="clienti">Clienti</a>
+      <a href="#attesa" data-page="attesa">Attesa</a>
+      <a href="#attivita" data-page="attivita">Attività</a>
+      <a href="#impostazioni" data-page="impostazioni">Impostazioni</a>
+      <button type="button" id="newAppointment" class="island-new">Segna</button>
+      <button type="button" id="islandNext" class="island-next" hidden></button>
     </nav>
-    <div class="sidebar-footer"><span class="badge warning">VERSIONE DI COLLAUDO</span><p>v{{VERSION}} · dati locali</p><form action="/?logout=1" method="post"><input type="hidden" name="csrf" value="{{CSRF_TOKEN}}"><button class="ghost" type="submit">Esci dalla dashboard ↗</button></form></div>
-  </aside>
-  <div class="workspace">
-    <header class="topbar"><span>Il tuo salone <span class="muted">/</span> <span id="breadcrumb">Centro operativo</span></span><span id="today" class="muted"></span></header>
-    <main>
-      <div class="page-heading"><div><p class="eyebrow">MENO PENSIERI, PIÙ SPAZIO AL TUO LAVORO</p><h1 id="pageTitle">Centro operativo</h1><p id="pageSubtitle" class="muted">Una visione chiara di ciò che succede nel salone.</p></div><button id="newAppointment" class="primary">＋ Nuovo appuntamento</button></div>
-      <div class="release-notice">Prerelease ricostruita: usare solo per il collaudo. Le verifiche Windows, Calendar, WhatsApp e ripristino non sono ancora certificate.</div>
-      <div id="maintenanceBanner" class="alert" role="alert" hidden><strong>PRENOTAZIONI SOSPESE.</strong> È necessaria la riconciliazione tecnica con Google Calendar.</div>
-      <p id="pageError" class="error" role="alert" hidden></p>
+    <button type="button" class="layer talk" data-layer="talk" id="islandTalk"><span class="talk-head"><span id="talkWho"></span><span>WhatsApp</span></span><span class="talk-text" id="talkText"></span></button>
+    <div class="layer done" data-layer="done"><i aria-hidden="true"></i><p id="toast" role="status"></p></div>
+    <div class="layer ask" data-layer="ask" id="islandAsk"></div>
+  </header>
 
-      <section data-section="overview" aria-label="Centro operativo">
-        <article id="onboardingCard" class="card onboarding-card" aria-label="Primi passi e controlli iniziali" aria-busy="true">
-          <div class="section-heading"><div><p class="eyebrow">PRIMI PASSI</p><h2>Mettiamo tutto in sintonia</h2></div><button id="onboardingRefresh" type="button" class="secondary">Ricontrolla</button></div>
-          <div class="onboarding-progress"><progress id="onboardingProgress" max="6" value="0" aria-label="Controlli automatici completati">0/6</progress><strong id="onboardingSummary">Verifica dei primi passi…</strong></div>
-          <p id="onboardingMessage" role="status">Leggo gli stati reali di attivazione, servizi e backup.</p><div id="onboardingActions" class="button-row"></div>
-          <details><summary>Mostra i 6 controlli e cosa fare</summary><div id="onboardingList" class="onboarding-grid"></div></details>
-          <small class="muted">Questa checklist non certifica l’uso con clienti reali. Le prove WhatsApp, Calendar e ripristino restano obbligatorie.</small>
+  <main id="main" tabindex="-1">
+    <div id="banner" class="banner" role="alert" hidden></div>
+    <p id="pageError" class="banner" role="alert" hidden></p>
+
+    <section data-section="agenda" class="agenda" aria-label="Agenda">
+      <aside class="today">
+        <h1 id="agendaTitle">Agenda</h1>
+        <p id="agendaCount" class="today-count"></p>
+        <div class="week-strip">
+          <button type="button" class="step" id="weekBack" aria-label="Settimana precedente">‹</button>
+          <div id="weekDays" class="week-days"></div>
+          <button type="button" class="step" id="weekForward" aria-label="Settimana successiva">›</button>
+        </div>
+        <div class="today-tools">
+          <div class="segmented" role="group" aria-label="Vista">
+            <button type="button" data-view="day" aria-pressed="true">Giorno</button>
+            <button type="button" data-view="week" aria-pressed="false">Settimana</button>
+          </div>
+          <button type="button" id="goToday" class="quiet">Oggi</button>
+          <label class="go-date"><span class="visually-hidden">Vai a una data</span><input type="date" id="goDate"></label>
+        </div>
+        <svg class="spike" id="spike" viewBox="0 0 200 330" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+      </aside>
+      <div id="agendaBody" class="agenda-body"></div>
+    </section>
+
+    <section data-section="messaggi" aria-label="Messaggi" hidden>
+      <header class="page-head"><h1>Messaggi</h1></header>
+      <div class="split">
+        <div id="chatList" class="rows" aria-label="Conversazioni"></div>
+        <div class="chat" id="chatPanel"><p class="empty">Scegli una conversazione per leggerla e rispondere.</p></div>
+      </div>
+    </section>
+
+    <section data-section="clienti" aria-label="Clienti" hidden>
+      <header class="page-head"><h1>Clienti</h1><button type="button" id="newClient" class="primary">Nuovo cliente</button></header>
+      <div class="split">
+        <div>
+          <label class="field">Cerca per nome o telefono<input id="clientSearch" type="search" maxlength="80" autocomplete="off"></label>
+          <div id="clientList" class="rows"></div>
+        </div>
+        <div class="paper" id="clientPanel"><p class="empty">Scegli un cliente per vedere appuntamenti, telefono e note.</p></div>
+      </div>
+    </section>
+
+    <section data-section="attesa" aria-label="Lista d’attesa" hidden>
+      <header class="page-head"><h1>Lista d’attesa</h1></header>
+      <p class="lead">Quando un appuntamento viene disdetto, synk propone il posto su WhatsApp al primo in attesa per quel servizio.</p>
+      <div class="split split-wide">
+        <div id="waitlistRows" class="rows"></div>
+        <form id="waitlistForm" class="paper form">
+          <h2>Aggiungi alla lista</h2>
+          <label class="field">Telefono WhatsApp<input id="waitPhone" inputmode="tel" maxlength="40" required placeholder="333 123 4567"></label>
+          <label class="field">Servizio<select id="synkWaitService" required></select></label>
+          <label class="field">Con chi<select id="synkWaitProfessional"></select></label>
+          <div class="field-row">
+            <label class="field">Dal giorno<input id="waitFrom" type="date" required></label>
+            <label class="field">Al giorno<input id="waitTo" type="date" required></label>
+          </div>
+          <label class="check"><input id="waitConsent" type="checkbox" required> Mi ha detto che posso scrivere quando si libera un posto</label>
+          <button type="submit" class="primary">Aggiungi</button>
+        </form>
+      </div>
+    </section>
+
+    <section data-section="attivita" aria-label="Attività" hidden>
+      <header class="page-head"><h1>Attività</h1>
+        <div class="segmented" role="tablist" aria-label="Sezioni">
+          <button type="button" role="tab" data-tab="servizi" aria-selected="true">Servizi</button>
+          <button type="button" role="tab" data-tab="squadra" aria-selected="false">Squadra</button>
+          <button type="button" role="tab" data-tab="orari" aria-selected="false">Orari e chiusure</button>
+        </div>
+      </header>
+      <div id="businessBody"></div>
+    </section>
+
+    <section data-section="impostazioni" aria-label="Impostazioni" hidden>
+      <header class="page-head"><h1>Impostazioni</h1></header>
+      <div class="sheets" id="settingsBody">
+        <article class="paper" id="whatsappPanel" aria-label="WhatsApp"></article>
+        <article class="paper" id="onboardingCard" aria-label="Primi passi">
+          <div class="paper-head"><h2>Primi passi</h2><button id="onboardingRefresh" type="button" class="quiet">Ricontrolla</button></div>
+          <p><progress id="onboardingProgress" max="6" value="0"></progress> <strong id="onboardingSummary"></strong></p>
+          <p id="onboardingMessage" role="status"></p>
+          <div id="onboardingActions" class="actions"></div>
+          <details><summary>Tutti i controlli</summary><div id="onboardingList" class="rows"></div></details>
         </article>
-        <div class="section-heading"><h2>La salute del tuo salone</h2><button data-action="refresh" class="secondary">↻ Aggiorna</button></div>
-        <div id="statusCards" class="stats-grid"><article class="card muted">Verifica dei servizi in corso…</article></div>
-        <div class="two-columns"><article class="card"><div class="section-heading"><h2>Da tenere d’occhio</h2><span class="badge neutral">SUPERVISIONE UMANA</span></div><div id="incidents" class="stack muted">Caricamento avvisi…</div></article><article class="card"><h2>Attività del salone</h2><p class="muted">Riepilogo mensile da PostgreSQL. Nessun dato dimostrativo.</p><div id="analytics" class="stack"></div></article></div>
-        <article class="card"><h2>Richieste privacy da verificare</h2><p class="muted">La cancellazione della chat locale non elimina automaticamente appuntamenti, dati Google o WhatsApp.</p><div id="privacyRequests" class="stack"></div></article>
-      </section>
-
-      <section data-section="appointments" hidden aria-label="Gestione appuntamenti">
-        <article class="card"><div class="section-heading"><h2>Gestione appuntamenti</h2><span class="badge neutral">POSTGRESQL + CALENDAR</span></div>
-          <form id="appointmentFilters" class="filters"><label>Mostra<select id="gApptMode"><option value="future">In corso e futuri</option><option value="past">Passati</option><option value="all">Tutti</option></select></label><label>Dal<input id="gApptFrom" type="date"></label><label>Al<input id="gApptTo" type="date"></label><button class="secondary">Applica filtri</button></form>
-          <p class="muted">Orari del salone: Europe/Rome. Un salvataggio locale non equivale alla conferma della sincronizzazione Google: controlla lo stato Calendar.</p>
-          <div id="appointmentList" class="table-wrap" aria-live="polite"></div>
+        <form class="paper form" id="settingsForm">
+          <h2>Cosa scrive il bot</h2>
+          <label class="field">Nome dell’attività<input name="salon_name" maxlength="80" required></label>
+          <label class="field">Indirizzo<input name="salon_address" maxlength="200" placeholder="Via Roma 1, Sassuolo"><small>Lo riceve chi prenota e chi chiede “dove siete?”.</small></label>
+          <label class="field">Telefono<input name="salon_phone" maxlength="35" inputmode="tel"></label>
+          <label class="field">Link per le recensioni<input name="review_url" type="url" maxlength="300" placeholder="https://"></label>
+          <label class="field">Avviso da aggiungere alle conferme<textarea name="appointment_notice" maxlength="500" rows="2" placeholder="Se fai tardi più di 10 minuti avvisaci"></textarea></label>
+          <label class="check"><input type="checkbox" name="booking_approval"> Prima di confermare una prenotazione da WhatsApp, chiedi a me</label>
+          <button type="submit" class="primary">Salva</button>
+        </form>
+        <article class="paper" id="screenPanel" aria-label="Questo schermo">
+          <h2>Questo schermo</h2>
+          <fieldset class="field"><legend>Colori</legend>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="theme" value="chiaro"><span>Chiaro</span></label>
+              <label class="choice"><input type="radio" name="theme" value="scuro"><span>Scuro</span></label>
+              <label class="choice"><input type="radio" name="theme" value="auto"><span>Come il computer</span></label>
+            </div>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="liveToggle"> Mostra in alto i messaggi mentre arrivano</label>
+          <p class="note">Se lo schermo è rivolto verso il pubblico conviene spegnerlo.</p>
+          <form action="/?logout=1" method="post"><input type="hidden" name="csrf" value="{{CSRF_TOKEN}}"><button type="submit">Esci</button></form>
         </article>
-      </section>
+        <article class="paper" id="checksPanel" aria-label="Da controllare"></article>
+        <article class="paper" id="backupPanel" aria-label="Copie di sicurezza"></article>
+        <article class="paper" id="technicalPanel" aria-label="Informazioni tecniche"></article>
+      </div>
+    </section>
+  </main>
 
-      <section data-section="clients" hidden aria-label="Clienti">
-        <div class="two-columns"><article class="card"><h2>Le tue clienti</h2><form id="clientSearchForm" class="inline-form"><label class="grow">Cerca per nome<input id="clientSearch" maxlength="80" placeholder="Nome della cliente"></label><button class="secondary">Cerca</button></form><div id="clientList" class="stack"></div><p class="muted">Nuove clienti: registrale dall’editor appuntamenti, anche senza prenotazioni precedenti.</p></article><article class="card" id="clientDetails"><h2>Scheda cliente</h2><p class="muted">Seleziona una cliente per leggere note e appuntamenti recenti.</p></article></div>
-      </section>
-
-      <section data-section="chats" hidden aria-label="Conversazioni WhatsApp">
-        <div class="two-columns"><article class="card"><div class="section-heading"><h2>Conversazioni</h2><button data-action="refresh" class="secondary">Aggiorna</button></div><div id="chatList" class="stack"></div></article><article class="card"><div class="section-heading"><h2 id="chatTitle">Seleziona una conversazione</h2><button id="chatHandoff" class="secondary" disabled>Prendi in carico</button></div><p id="chatState" class="muted">La presa in carico sospende il bot solo per questa conversazione, fino a 24 ore.</p><div id="chatMessages" class="messages" aria-live="polite"></div><form id="chatSendForm"><label>Messaggio<textarea id="chatText" maxlength="4000" rows="3" required></textarea></label><button id="chatSend" disabled>Invia come operatrice</button></form><button id="chatDelete" class="danger" disabled>Elimina chat locale e apri revisione privacy</button></article></div>
-        <article class="card qr-card"><div><h2>Collega WhatsApp</h2><p id="qrStatus" class="muted">Verifica della sessione…</p><p class="muted">Il QR è riservato. Non condividerlo e non fotografarlo.</p></div><img id="whatsappQr" alt="QR per collegare WhatsApp" width="220" height="220" hidden></article>
-      </section>
-
-      <section data-section="catalog" hidden aria-label="Trattamenti e team">
-        <div class="two-columns"><article class="card"><h2>Trattamenti</h2><div id="serviceList" class="stack"></div><form id="serviceForm" class="form-grid"><input id="gSvcId" type="hidden"><label class="span-2">Nome<input id="gSvcName" maxlength="120" required></label><label>Durata (min)<input id="gSvcDuration" type="number" min="1" max="960" required value="30"></label><label>Buffer dopo (min)<input id="gSvcBuffer" type="number" min="0" max="180" required value="0"></label><label>Prezzo (€)<input id="gSvcPrice" type="number" min="0" max="9999999" step="0.01"></label><label class="checkbox"><input id="gSvcActive" type="checkbox" checked> Attivo</label><div class="span-2 button-row"><button>Salva trattamento</button><button type="button" id="resetService" class="secondary">Nuovo</button></div></form></article>
-        <article class="card"><h2>Operatrici e abilitazioni</h2><div id="professionalList" class="stack"></div><form id="professionalForm" class="form-grid"><input id="gProId" type="hidden"><label class="span-2">Nome<input id="gProName" maxlength="120" required></label><label class="span-2">Email calendario<input id="gProEmail" type="email" maxlength="254" required></label><label class="checkbox span-2"><input id="gProActive" type="checkbox" checked> Attiva</label><div class="span-2 button-row"><button>Salva operatrice</button><button type="button" id="resetProfessional" class="secondary">Nuova</button></div></form><form id="assignmentForm"><h3>Trattamenti abilitati</h3><p class="muted">Seleziona prima un’operatrice. Le durate personalizzate non comprendono il buffer.</p><div id="assignmentList" class="stack"></div><button id="saveAssignments" disabled>Salva abilitazioni e durate</button></form></article></div>
-      </section>
-
-      <section data-section="schedule" hidden aria-label="Orari e assenze">
-        <article class="card"><h2>Orari settimanali</h2><form id="hoursForm"><div class="table-wrap"><table><thead><tr><th>Giorno</th><th>Chiuso</th><th>Apertura</th><th>Chiusura</th><th>Inizio pausa</th><th>Fine pausa</th></tr></thead><tbody id="hoursRows"></tbody></table></div><label>Date di chiusura, una per riga (AAAA-MM-GG)<textarea id="closedDates" rows="3" placeholder="2026-12-25"></textarea></label><button>Salva orari</button><p class="muted">Le modifiche saranno ricaricate dal bot entro circa 90 secondi. Gli appuntamenti già esistenti non vengono spostati.</p></form></article>
-        <article class="card"><h2>Assenze delle operatrici</h2><form id="absenceForm" class="filters"><label>Operatrice<select id="absenceProfessional" required></select></label><label>Dal<input id="absenceStart" type="date" required></label><label>Al<input id="absenceEnd" type="date" required></label><button>Registra assenza</button></form><div id="absenceList" class="stack"></div></article>
-      </section>
-
-      <section data-section="waitlist" hidden aria-label="Lista di attesa">
-        <article class="card narrow"><h2>Un posto per chi aspetta</h2><p class="muted">Registra solo richieste specifiche e con consenso esplicito. Un’offerta non è una prenotazione: la cliente dovrà confermarla.</p><form id="waitlistForm" class="form-grid"><label class="span-2">Numero WhatsApp internazionale (solo cifre)<input id="synkWaitPhone" inputmode="tel" pattern="[0-9]{5,20}" required></label><label>Trattamento<select id="synkWaitService" required></select></label><label>Operatrice<select id="synkWaitProfessional"><option value="">Qualsiasi abilitata</option></select></label><label>Prima disponibilità<input id="synkWaitStart" type="datetime-local" required></label><label>Ultima disponibilità<input id="synkWaitEnd" type="datetime-local" required></label><label class="checkbox span-2"><input id="synkWaitConsent" type="checkbox" required> Ho raccolto il consenso a ricevere proposte per questo trattamento (massimo 30 giorni).</label><div class="span-2 button-row"><button>Registra richiesta</button><button type="button" id="synkWaitWithdraw" class="danger">Revoca richieste del numero</button></div></form></article>
-      </section>
-
-      <section data-section="settings" hidden aria-label="Impostazioni e backup">
-        <div class="two-columns"><article class="card"><h2>Il profilo del salone</h2><form id="settingsForm" class="stack"><label>Nome del salone<input name="salon_name" maxlength="80" required></label><label>Telefono<input name="salon_phone" maxlength="35"></label><label>Link recensioni (HTTPS)<input name="review_url" type="url" maxlength="300"></label><label>Avviso appuntamenti<textarea name="appointment_notice" maxlength="500" rows="2"></textarea></label><button>Salva impostazioni</button></form></article><article class="card"><h2>Backup locali PostgreSQL</h2><p class="muted">Circa ogni 24 ore, conservati 14 giorni. Non includono credenziali, licenza o sessione WhatsApp. Il download contiene dati personali e non è cifrato: usa il comando tecnico per esportare su USB BitLocker.</p><div id="backupList" class="stack"></div></article></div>
-        <article class="card"><h2>Diagnostica e AI locale</h2><p class="muted">Per assistenza apri INSTALLA_SYNK: scegli Diagnostica oppure Crea report assistenza. Il report è locale e seleziona solo stati tecnici; non condividere .env, QR, sessioni o file di attivazione.</p><p class="muted">L’AI è facoltativa. Attivazione e modelli si gestiscono dal comando tecnico ATTIVA_AI_LOCALE.bat. Non può confermare da sola prenotazioni fuori dai controlli applicativi.</p><div id="aiStatus"></div><dl id="diagnostics" class="detail-grid"></dl></article>
-      </section>
-      <footer class="main-footer"><span>synk · il tuo salone, in sintonia</span><span>Database locale. Supervisione umana, sempre.</span></footer>
-    </main>
-  </div>
-  <dialog id="gApptDialog"><form id="gApptForm"><div class="section-heading"><div><p class="eyebrow">GESTIONE APPUNTAMENTI</p><h2 id="gApptTitle">Nuovo appuntamento</h2></div><button type="button" id="gApptClose" class="icon-button" aria-label="Chiudi">✕</button></div><p class="muted">Disponibilità verificata su Calendar prima del salvataggio. Durata e buffer provengono dal catalogo.</p><div class="form-grid"><label class="span-2">Cerca cliente<input id="gApptClientSearch" maxlength="80" placeholder="Cerca per nome"></label><label class="span-2">Cliente<select id="gApptClient" required></select></label><details class="span-2"><summary>＋ Registra una nuova cliente</summary><div class="form-grid"><label>Nome<input id="gApptNewClientName" maxlength="120"></label><label>Telefono internazionale<input id="gApptNewClientPhone" inputmode="tel" maxlength="21"></label><button id="gApptCreateClient" type="button" class="secondary span-2">Registra e seleziona cliente</button></div></details><label>Operatrice<select id="gApptProfessional" required></select></label><label>Inizio · Europe/Rome<input id="gApptStart" type="datetime-local" required></label><fieldset class="span-2"><legend>Trattamenti, da 1 a 6</legend><div id="gApptServices" class="stack"></div></fieldset><div class="span-2"><ol id="gApptOrder" class="service-order"></ol><p class="total">Durata totale, buffer inclusi <output id="gApptTotal">0 min</output></p></div></div><div class="dialog-footer"><p class="muted">Il cambio dell’ora può rendere un orario ambiguo: in quel caso scegli un altro orario.</p><button id="gApptSave">Verifica e salva</button></div></form></dialog>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle"></dialog>
 </body>
 </html>

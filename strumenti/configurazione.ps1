@@ -52,7 +52,7 @@ function Read-SynkTimePair([string]$Label, [string]$DefaultOpen = '09:00', [stri
 }
 function New-SynkSalonConfiguration {
     Write-Host "`nCONFIGURAZIONE GUIDATA - i dati rimangono su questo PC."
-    $salonName = Read-SynkText 'Nome del salone' 'Salone' '^[^\x00-\x1f\x7f]{1,80}$'
+    $salonName = Read-SynkText "Nome dell'attivita" 'La mia attivita' '^[^\x00-\x1f\x7f]{1,80}$'
     $professionals = [ordered]@{}
     $emails = New-Object 'System.Collections.Generic.List[string]'
     $count = Read-SynkInteger 'Quante persone nel team?' 1 100 1
@@ -67,10 +67,10 @@ function New-SynkSalonConfiguration {
         $professionals[$email] = @{name=$name}; $emails.Add($email)
     }
     $services = [ordered]@{}
-    $count = Read-SynkInteger 'Quanti trattamenti iniziali? Potrai aggiungerne dalla dashboard' 1 500 1
+    $count = Read-SynkInteger 'Quanti servizi iniziali? Potrai aggiungerne dalla dashboard' 1 500 1
     for ($i = 1; $i -le $count; $i++) {
         do {
-            $name = Read-SynkText ('Nome trattamento ' + $i)
+            $name = Read-SynkText ('Nome servizio ' + $i)
             $invalid = $services.Contains($name) -or $name -in @('__proto__','prototype','constructor')
             if ($invalid) { Write-Warning 'Usa un nome univoco e non riservato.' }
         } while ($invalid)
@@ -78,7 +78,7 @@ function New-SynkSalonConfiguration {
         $price = Read-SynkMoney 'Prezzo in euro'
         for ($p = 0; $p -lt $emails.Count; $p++) { Write-Host (($p + 1).ToString() + ') ' + $professionals[$emails[$p]].name) }
         $all = (1..$emails.Count) -join ','
-        $selected = @(Read-SynkSelection 'Chi puo eseguire questo trattamento?' $emails.Count $all)
+        $selected = @(Read-SynkSelection 'Chi puo eseguire questo servizio?' $emails.Count $all)
         $assigned = @($selected | ForEach-Object { $emails[$_ - 1] })
         $services[$name] = @{durationMin=$minutes;price=$price;professionals=$assigned;synonyms=@()}
     }
@@ -113,7 +113,7 @@ function New-SynkSalonConfiguration {
 function Initialize-SynkSalonConfiguration {
     param([switch]$Reconfigure)
     $marker = Join-Path $script:SynkRoot 'runtime/config/.synkris-bootstrap-ok'
-    if ($Reconfigure -and (Test-Path -LiteralPath $marker)) { throw 'Configurazione gia importata: modifica team, trattamenti e orari dalla dashboard. Nessun reimport automatico.' }
+    if ($Reconfigure -and (Test-Path -LiteralPath $marker)) { throw 'Configurazione gia importata: modifica team, servizi e orari dalla dashboard. Nessun reimport automatico.' }
     $destination = Join-Path $script:SynkRoot 'setup/config.json'
     $existing = Test-Path -LiteralPath $destination -PathType Leaf
     if ($existing -and -not $Reconfigure) {
@@ -122,7 +122,7 @@ function Initialize-SynkSalonConfiguration {
     }
     if ($existing -and (Read-SynkText 'Rifare il file iniziale con backup? RICONFIGURA / ANNULLA' 'ANNULLA' '^(RICONFIGURA|ANNULLA)$') -cne 'RICONFIGURA') { throw 'Configurazione esistente mantenuta.' }
     $config = New-SynkSalonConfiguration
-    Write-Host ('Riepilogo: ' + $config.professionals.Count + ' persone, ' + $config.services.Count + ' trattamenti, ' + $config.businessHours.Count + ' giorni aperti.')
+    Write-Host ('Riepilogo: ' + $config.professionals.Count + ' persone, ' + $config.services.Count + ' servizi, ' + $config.businessHours.Count + ' giorni aperti.')
     if ((Read-SynkText 'Salvare? S/N' 'S' '^[sSnN]$') -ine 'S') { throw 'Configurazione annullata: nessun file salvato.' }
     $encoded = ($config | ConvertTo-Json -Depth 12) + "`n"
     if ($existing) {

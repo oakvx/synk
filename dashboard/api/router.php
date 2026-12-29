@@ -16,7 +16,7 @@ try {
         json_response(['error'=>'legacy_booking_write_disabled_use_gestione_appuntamenti'],410);
     }
     $reads = ['db_catalog','db_appointments','db_clients','db_datetime'];
-    $allowed = ['db_clients','db_client_create','db_catalog','db_appointments','db_datetime','db_service_save','db_professional_save','db_professional_services_save','db_appointment_save','db_appointment_cancel','db_appointment_delete'];
+    $allowed = ['db_clients','db_client_create','db_client_update','db_catalog','db_appointments','db_datetime','db_service_save','db_professional_save','db_professional_services_save','db_appointment_save','db_appointment_cancel','db_appointment_delete'];
     if (!in_array($route, $allowed, true)) throw new SynkHttpError(404, 'route_not_found');
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $isRead = in_array($route, $reads, true);
@@ -34,20 +34,13 @@ try {
     if ($route === 'db_clients') {
         $q = $_GET['q'] ?? '';
         if (!is_string($q) || strlen($q) > 80) throw new SynkHttpError(422, 'invalid_search');
-        json_response(['clients'=>synk_query($pdo, 'SELECT client_id,full_name FROM public.clients WHERE full_name ILIKE ? ORDER BY full_name,client_id LIMIT 100', ['%' . $q . '%'])->fetchAll()]);
+$digits = preg_replace('/\D/', '', $q);
+        json_response(['clients'=>synk_query($pdo, "SELECT c.client_id,c.full_name,(SELECT value FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS phone
+            FROM public.clients c WHERE c.full_name ILIKE ? OR (?<>'' AND EXISTS(SELECT 1 FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' AND k.value LIKE ?))
+            ORDER BY c.full_name,c.client_id LIMIT 100", ['%' . addcslashes($q, '%_\\') . '%', strlen($digits) >= 4 ? $digits : '', '%' . $digits . '%'])->fetchAll()]);
     }
-    if ($route === 'db_client_create') {
-        $name = synk_text($body['name'] ?? null, 'client_name');
-        $phone = $body['phone'] ?? '';
-        if (!is_string($phone) || ($phone !== '' && !preg_match('/^\+?[0-9]{5,20}$/D', $phone))) throw new SynkHttpError(422, 'invalid_phone');
-        $phone = ltrim($phone, '+');
-        $pdo->beginTransaction();
-        $id = (int)synk_query($pdo, 'INSERT INTO public.clients(full_name) VALUES(?) RETURNING client_id', [$name])->fetchColumn();
-        if ($phone !== '') {
-            synk_query($pdo, "INSERT INTO public.client_contacts(client_id,type,value) VALUES(?,'phone',?),(?,'whatsapp_chat',?)", [$id,$phone,$id,$phone . '@c.us']);
-        }
-        $pdo->commit(); json_response(['id'=>$id], 201);
-    }
+    if ($route === 'db_client_create') json_response(synk_save_client($pdo, $body), 201);
+    if ($route === 'db_client_update') json_response(synk_save_client($pdo, $body, synk_int($body['id'] ?? null, 'client_id')));
     if ($route === 'db_service_save') json_response(synk_save_service($pdo, $body));
     if ($route === 'db_professional_save') json_response(synk_save_professional($pdo, $body));
     if ($route === 'db_professional_services_save') json_response(synk_save_assignments($pdo, $body));
@@ -130,7 +123,8 @@ try {
             if (!in_array($old['status'], ['pending','confirmed'], true)) throw new SynkHttpError(409, 'create_a_new_appointment');
             assert_external_calendar_available((int)$old['professional_id'], $old['start_time'], $old['end_time'], $id);
         }
-        if (in_array($status, ['completed','no_show'], true) && strtotime($old['end_time']) > time()) throw new SynkHttpError(422, 'cannot_complete_future_appointment');
+        // Finito prima, o non si e' presentato nessuno: basta che l'ora d'inizio sia passata.
+        if (in_array($status, ['completed','no_show'], true) && strtotime($old['start_time']) > time()) throw new SynkHttpError(422, 'cannot_complete_future_appointment');
         synk_query($pdo, 'UPDATE public.appointments SET status=?,updated_at=now() WHERE appointment_id=?', [$status,$id]);
         if ($status === 'cancelled') {
             $payload = ['start'=>$old['start_time'],'end'=>$old['end_time'],'professionalId'=>(int)$old['professional_id'],'serviceId'=>(int)$old['service_id']];

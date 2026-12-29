@@ -74,7 +74,7 @@ export function createModule(dependencies) {
       try { releaseSoftHoldByChat(chatId); } catch { }
       pending.delete(chatId);
       await reply(client, chatId, notified ?
-        `Certo. Ho avvisato il salone: ti risponde una persona qui appena può.${salonProfile().phone ? ` Se è urgente, ${callUs()}.` : ''}` :
+        `Certo. Ho avvisato: ti risponde una persona qui appena può.${salonProfile().phone ? ` Se è urgente, ${callUs()}.` : ''}` :
         `Per parlare con una persona, ${callUs()}.`, plain);
       return true;
     }
@@ -85,7 +85,7 @@ export function createModule(dependencies) {
     if (!inFlow && asksOwnAppointments(textRaw)) {
       const mine = getUserActiveBookingsAll(phoneFromChatId(chatId));
       await reply(client, chatId, mine.length ?
-        `${mine.length > 1 ? 'I tuoi appuntamenti' : 'Il tuo appuntamento'}:\n${mine.map(b => `• ${_fmtBookingLine(b)}`).join('\n')}\n\nPer spostare o disdire scrivimi pure.` :
+        `${mine.length > 1 ? 'I tuoi appuntamenti' : 'Il tuo appuntamento'}:\n${mine.map(b => `• ${_fmtBookingLine(b)}${/pending/i.test(String(b.status)) ? ' (da confermare)' : ''}`).join('\n')}\n\nPer spostare o disdire scrivimi pure.` :
         'Non trovo appuntamenti futuri con questo numero. Per prenotare scrivi *prenota*.', plain);
       return true;
     }

@@ -34,14 +34,14 @@ export async function countHumanRequests(db) {
   return result.rows[0].total;
 }
 export async function listChats(db) {
-  const result = await db.query(`SELECT s.chat_id,s.last_active_at,
+  const result = await db.query(`SELECT s.chat_id,GREATEST(s.last_active_at,(SELECT max(m.created_at) FROM public.chat_messages m WHERE m.chat_id=s.chat_id)) AS last_active_at,
     COALESCE(h.paused AND h.expires_at>now(),false) AS paused,
     COALESCE(h.paused AND h.requested_by_client AND h.expires_at>now(),false) AS wants_human,
     (SELECT c.full_name FROM public.client_contacts k JOIN public.clients c USING(client_id)
       WHERE k.type='whatsapp_chat' AND k.value=s.chat_id LIMIT 1) AS client_name,
     (SELECT body FROM public.chat_messages m WHERE m.chat_id=s.chat_id ORDER BY message_id DESC LIMIT 1) AS preview
     FROM public.chat_sessions s LEFT JOIN public.chat_handoffs h ON h.chat_id=s.chat_id
-    WHERE s.chat_id ~ '^[0-9]{5,20}@c\.us$' ORDER BY wants_human DESC, s.last_active_at DESC NULLS LAST LIMIT 100`);
+    WHERE s.chat_id ~ '^[0-9]{5,20}@c\.us$' ORDER BY wants_human DESC, last_active_at DESC NULLS LAST LIMIT 100`);
   return result.rows.map(r => ({chatId:r.chat_id, lastActiveAt:r.last_active_at, paused:r.paused,
     wantsHuman:r.wants_human, clientName:r.client_name || null,
     preview:String(r.preview || '').slice(0,120)}));
@@ -142,14 +142,16 @@ export async function replaceHoursPlan(db,input){
 export async function readClientDetails(db,clientId){
  if(!Number.isSafeInteger(clientId)||clientId<1)throw new TypeError('invalid_client_id');
  const result=await db.query(`SELECT c.client_id,c.full_name,COALESCE(n.note,'') AS note,
+    (SELECT value FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS phone,
     (SELECT count(*)::integer FROM public.appointments a WHERE a.client_id=c.client_id) AS appointment_count
   FROM public.clients c LEFT JOIN public.client_notes n ON n.client_id=c.client_id
   WHERE c.client_id=$1`,[clientId]);
  const client=result.rows[0];
  if(!client)return null;
  const history=await db.query(`SELECT a.appointment_id,a.start_time,a.end_time,a.status,
-    COALESCE(s.service_name,'Trattamento non disponibile') AS service_name,
-    COALESCE(p.full_name,'Operatrice non assegnata') AS professional_name
+    COALESCE((SELECT string_agg(x.service_name,' + ' ORDER BY aps.sort_order,aps.service_id) FROM public.appointment_services aps
+      JOIN public.services x ON x.service_id=aps.service_id WHERE aps.appointment_id=a.appointment_id),s.service_name,'Servizio non disponibile') AS service_name,
+    COALESCE(p.full_name,'Nessuno assegnato') AS professional_name
     FROM public.appointments a
     LEFT JOIN public.services s ON s.service_id=a.service_id
     LEFT JOIN public.professionals p ON p.professional_id=a.professional_id
@@ -189,8 +191,14 @@ export async function deleteAbsence(db,id){
 
 export async function searchClients(db,query){
  if(typeof query!=='string'||query.length>80)throw new TypeError('invalid_search');
- const result=await db.query(`SELECT client_id,full_name FROM public.clients
-  WHERE lower(full_name) LIKE lower($1) ORDER BY full_name LIMIT 25`,['%'+query.trim()+'%']);
+ const digits=query.replace(/\D/g,'');
+ const result=await db.query(`SELECT c.client_id,c.full_name,
+   (SELECT value FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS phone,
+   (SELECT max(a.start_time) FROM public.appointments a WHERE a.client_id=c.client_id AND a.start_time<=now()
+     AND lower(a.status) NOT IN ('cancelled','canceled','annullato')) AS last_visit
+  FROM public.clients c WHERE lower(c.full_name) LIKE lower($1)
+   OR ($2<>'' AND EXISTS(SELECT 1 FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' AND k.value LIKE '%'||$2||'%'))
+  ORDER BY c.full_name,c.client_id LIMIT 200`,['%'+query.trim()+'%',digits.length>=4?digits:'']);
  return result.rows;
 }
 export async function listProfessionals(db){

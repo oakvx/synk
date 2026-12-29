@@ -5,7 +5,7 @@
  */
 const KEYS = Object.freeze({
   salon_name: 'SALON_NAME', salon_phone: 'SALON_PHONE', salon_address: 'SALON_ADDRESS',
-  review_url: 'REVIEW_URL', appointment_notice: 'APPOINTMENT_NOTICE',
+  review_url: 'REVIEW_URL', appointment_notice: 'APPOINTMENT_NOTICE', booking_approval: 'BOOKING_APPROVAL',
 });
 
 export function applySalonSettings(settings = {}, env = process.env) {
@@ -17,15 +17,16 @@ export function applySalonSettings(settings = {}, env = process.env) {
 export function salonProfile(env = process.env) {
   const read = name => String(env[name] || '').trim();
   return {
-    name: read('SALON_NAME').slice(0, 80) || 'il salone',
+    name: read('SALON_NAME').slice(0, 80) || 'questa attività',
     phone: read('SALON_PHONE').slice(0, 35),
     address: read('SALON_ADDRESS').slice(0, 200),
     notice: read('APPOINTMENT_NOTICE').slice(0, 500),
+    reviewUrl: read('REVIEW_URL').slice(0, 300),
   };
 }
 
-/** "chiamaci allo 0536..." oppure "contatta il salone" quando il numero non e' impostato. */
+/** "chiamaci allo 0536..." oppure "contattaci direttamente" quando il numero non e' impostato. */
 export function callUs(env = process.env) {
   const { phone } = salonProfile(env);
-  return phone ? `chiamaci al ${phone}` : 'contatta direttamente il salone';
+  return phone ? `chiamaci al ${phone}` : 'contattaci direttamente';
 }

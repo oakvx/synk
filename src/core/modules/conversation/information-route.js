@@ -72,13 +72,13 @@ export function createModule(dependencies) {
         if ((intentHint === 'info' || isInfoLike) && !isBookingLike) {
           const svcs = cfgServices() || [];
           if (!svcs.length) {
-            await reply(client, chatId, "Nessun trattamento configurato. Contatta il salone.");
+            await reply(client, chatId, "Nessun servizio configurato. Contattaci direttamente.");
             return true;
           }
 
           // Estrai servizio menzionato
           const svcHit = typeof bestServiceBySynonyms === "function" ? bestServiceBySynonyms(raw) : null;
-          // Ricorda il trattamento: se l'utente poi scrive solo giorno/ora, possiamo proseguire più facilmente
+          // Ricorda il servizio: se l'utente poi scrive solo giorno/ora, possiamo proseguire più facilmente
           if (svcHit) {
             try {
               ensureContext(state);
@@ -113,7 +113,7 @@ export function createModule(dependencies) {
             return `*${label}* • ${price} • ${durTxt}`;
           });
 
-          let msg = (pick === svcs ? "I nostri trattamenti:\n\n" : "") + lines.join("\n");
+          let msg = (pick === svcs ? "I nostri servizi:\n\n" : "") + lines.join("\n");
 
           // Optional, grounded response: the model only sees one public service entry.
           if (svcHit && pick.length === 1) {

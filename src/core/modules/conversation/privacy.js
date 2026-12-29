@@ -25,10 +25,10 @@ function privacyNoticeTextIT() {
   return "*Informativa sul trattamento dei dati (WhatsApp)*\n\n" +
     `Titolare: ${[name, address, phone && `tel. ${phone}`].filter(Boolean).join(", ")}.\n\n` +
     "Usiamo il tuo numero, il nome e i messaggi di questa chat per gestire richieste e appuntamenti. " +
-    `Sono conservati sul PC del salone; i messaggi si cancellano dopo ${days} giorni. ` +
+    `Sono conservati sul nostro computer; i messaggi si cancellano dopo ${days} giorni. ` +
     "WhatsApp e Google Calendar sono servizi esterni necessari al funzionamento.\n\n" +
     "Scrivi *cancella dati* per eliminare questa conversazione, nei limiti degli obblighi di legge. " +
-    "Per accesso, rettifica o altre richieste contatta il salone.";
+    "Per accesso, rettifica o altre richieste contattaci direttamente.";
 }
 
 /** Avviso breve al primo messaggio: l'essenziale e come leggere il resto. */
@@ -128,7 +128,7 @@ function privacyCommandKind(txt = "") {
   return null;
 }
 
-function appendUserMessage(chatId, text) {
+async function appendUserMessage(chatId, text) {
   const db = loadChatDB();
   const now = Date.now();
 
@@ -148,7 +148,7 @@ function appendUserMessage(chatId, text) {
   // Aggiorna il timestamp di ultima attività dell'utente
   db[chatId].lastActive = now;
   saveChatDB(db);
-  void __dbInsertChatMessage(chatId, "in", text);
+  await __dbInsertChatMessage(chatId, "in", text);
 }
 
 function getRecentMessages(chatId) {

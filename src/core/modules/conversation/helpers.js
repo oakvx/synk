@@ -102,7 +102,7 @@ function wantsAffectionReply(t) {
 
 function greetCTA() {
   const exampleSvc = cfgServices()[0] || "manicure";
-  return `Ciao! Puoi prenotare un trattamento o farmi domande sui nostri servizi.\nPer prenotare, ad esempio: scrivi "${exampleSvc} domani alle 10:30".`;
+  return `Ciao! Puoi prenotare un servizio o farmi domande sui nostri servizi.\nPer prenotare, ad esempio: scrivi "${exampleSvc} domani alle 10:30".`;
 }
 
 function phoneFromChatId(chatId) {
@@ -237,7 +237,7 @@ async function askInfoWhichService(client, chatId, state, col) {
   await reply(
     client,
     chatId,
-    `Su quale trattamento vuoi informazioni?\n${svcs
+    `Su quale servizio vuoi informazioni?\n${svcs
       .map((s, i) => `${i + 1}) ${s}`)
       .join("\n")}\n(1-${svcs.length})`
   );

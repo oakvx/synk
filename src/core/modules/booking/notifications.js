@@ -139,7 +139,7 @@ async function notifyDue(sendFn, { due, flag, message, batchLimit, label, onSent
   let sent = 0;
   for (const booking of loadBookings().slice()) {
     if (sent >= batchLimit) break;
-    if (!booking || booking[flag] || /cancel|annull|no_show/i.test(String(booking.status || ""))) continue;
+    if (!booking || booking[flag] || /cancel|annull|no_show|pending|attesa/i.test(String(booking.status || ""))) continue;
     if (!due(booking, now)) continue;
     const recipient = normalizeRecipientId(booking);
     if (!recipient) continue;

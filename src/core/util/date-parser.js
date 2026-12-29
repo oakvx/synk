@@ -174,6 +174,15 @@ export function findDateMismatch(text, baseDate = new Date()) {
   return { byDate: written, byWeekday: near };
 }
 
+/** "domani" scritto ieri sera vuol dire oggi: in un messaggio letto un altro giorno le parole diventano date. */
+export function pinRelativeDays(text, sentAt, now = new Date()) {
+  const sent = new Date(sentAt);
+  if (Number.isNaN(sent.getTime()) || sent.toDateString() === new Date(now).toDateString()) return String(text ?? '');
+  const date = days => { const day = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + days); return `${day.getDate()}/${day.getMonth() + 1}/${day.getFullYear()}`; };
+  return String(text ?? '').replace(/(?<![\p{L}])(oggi|stasera|stamattina|dopo\s?domani|domani)(?![\p{L}])/giu, word =>
+    (/^dopo/i.test(word) ? date(2) : /^domani/i.test(word) ? date(1) : date(0)));
+}
+
 /** "sabato 10" con il 10 che non e' un sabato vicino: e' l'ora. Diventa "sabato alle 10". */
 export function spellOutHour(text, baseDate = new Date()) {
   const raw = String(text ?? '');

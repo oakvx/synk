@@ -1,14 +1,17 @@
 import {readOnboardingStatus} from './onboarding-status.js';
 import { salonSnapshot, topServices } from './analytics.js';
 import { getSalonSettings, setSalonSetting } from './salon-settings.js';
-import { addToWaitlist, withdrawFromWaitlist, listWaitlistOptions } from './waitlist/waitlist.js';
+import { salonProfile } from './salon-profile.js';
+import { addToWaitlist, withdrawFromWaitlist, listWaitlist, listWaitlistOptions } from './waitlist/waitlist.js';
 import { getMetrics } from '../observability/metrics.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {assertChatId, isChatPaused, setChatPaused, listChats, listMessages, listIncidents, deleteChatData, readHoursPlan, replaceHoursPlan, readClientDetails, writeClientNote, readAbsences, saveAbsence, deleteAbsence, listProfessionals, searchClients, updatePrivacyRequest} from './salon-operations.js';
+import {assertChatId, isChatPaused, setChatPaused, listChats, listMessages, listIncidents, countHumanRequests, deleteChatData, readHoursPlan, replaceHoursPlan, readClientDetails, writeClientNote, readAbsences, saveAbsence, deleteAbsence, listProfessionals, searchClients, updatePrivacyRequest} from './salon-operations.js';
 import {resolveOllamaBase,isAIEnabled} from '../ai/ollama-client.js';
 import express from 'express';
+import {buildNotice,needsApproval} from './appointment-notices.js';
+import {readLiveFeed} from './live-feed.js';
 import {checkCalendarSlot} from './calendar-guard.js';
 import {getCalendarClient} from './gcal.js';
 import {isCalendarPaused} from './calendar-maintenance.js';
@@ -49,21 +52,18 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
     res.status(ready ? 200 : 503).json({ ready });
   });
 
-  const bucket = new Map();
+  // Il limite vale per chi sbaglia il token. La dashboard passa tutta dallo stesso indirizzo interno:
+  // contarne le richieste valide bloccherebbe il salone con due schede aperte.
+  const failures = new Map();
   app.use((req, res, next) => {
     const now = Date.now();
-    for (const [key, value] of bucket) if (now - value.ts >= 60_000) bucket.delete(key);
+    for (const [key, value] of failures) if (now - value.since >= 60_000) failures.delete(key);
     // The socket address cannot be spoofed with X-Forwarded-For.
     const ip = req.socket.remoteAddress || 'unknown';
-    if (!bucket.has(ip) && bucket.size >= 10_000) return res.sendStatus(429);
-    const previous = bucket.get(ip);
-    const entry = !previous || now - previous.ts >= 60_000
-      ? { count: 0, ts: now }
-      : previous;
-    entry.count++;
-    bucket.set(ip, entry);
-    if (entry.count > 60) return res.sendStatus(429);
+    const entry = failures.get(ip);
+    if (entry?.count >= 60 || (!entry && failures.size >= 10_000)) return res.sendStatus(429);
     if (!tokenMatches(String(req.headers['x-admin-token'] || ''), token)) {
+      failures.set(ip, { since: entry?.since ?? now, count: (entry?.count ?? 0) + 1 });
       return res.status(401).json({ ok: false, error: 'unauthorized' });
     }
     next();
@@ -118,7 +118,11 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
   });
   app.get('/api/settings', async (_req,res) => {
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
-    try { res.json({settings: await getSalonSettings(state.dbPool)}); }
+    try {
+      // Finche' non si salva dalla dashboard valgono i dati scritti dall'installazione
+      const {name,phone,address,notice,reviewUrl} = salonProfile(), booking_approval = needsApproval()?'1':'0';
+      res.json({settings: {salon_name:name,salon_phone:phone,salon_address:address,appointment_notice:notice,review_url:reviewUrl,booking_approval,...await getSalonSettings(state.dbPool)}});
+    }
     catch { res.status(503).json({error:'settings_unavailable'}); }
   });
   app.put('/api/settings', async (req,res) => {
@@ -130,6 +134,10 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
     try {res.json(await listWaitlistOptions(state.dbPool));}
     catch {res.status(503).json({error:'waitlist_options_unavailable'});}
+  });
+  app.get('/api/waitlist', async(_req,res) => {
+    try {res.json({requests:await listWaitlist(state.dbPool)});}
+    catch {res.status(503).json({error:'waitlist_unavailable'});}
   });
   app.post('/api/waitlist/opt-in', async(req,res) => {
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
@@ -184,13 +192,19 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
   app.get('/api/operations', async (_req,res) => {
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
     try {
-      const incidents = await listIncidents(state.dbPool);
+      const [incidents,humanRequests] = await Promise.all([listIncidents(state.dbPool),countHumanRequests(state.dbPool)]);
       const backlog = await state.dbPool.query(`SELECT status,count(*)::integer AS count
         FROM public.calendar_outbox WHERE status IN ('pending','attention') GROUP BY status`);
       res.json({incidents,backlog:backlog.rows,lastSync:state.lastInboundSyncAt,
         syncStatus:isCalendarPaused()?'suspended_for_reconciliation':state.lastInboundSyncStatus,
-        calendarMaintenance:isCalendarPaused(),whatsapp:!!state.online,database:state.dbOnline});
+        calendarMaintenance:isCalendarPaused(),whatsapp:!!state.online,database:state.dbOnline,humanRequests,
+        whatsappSince:state.whatsappSince||null,whatsappError:state.whatsappError||null,whatsappRetryAt:state.whatsappRetryAt||null});
     } catch {res.status(503).json({error:'operations_unavailable'});}
+  });
+  app.get('/api/live', async (req,res) => {
+    if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
+    try {res.json(await readLiveFeed(state.dbPool,typeof req.query.after==='string'?req.query.after:''));}
+    catch(error) {res.status(error instanceof TypeError?400:503).json({error:'live_unavailable'});}
   });
   app.post('/api/privacy/request/review',async(req,res)=>{
     try{res.json(await updatePrivacyRequest(state.dbPool,Number(req.body?.requestId),req.body?.status));}
@@ -247,6 +261,27 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
       fs.createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
     } catch {res.sendStatus(404);}
   });
+  /** Invia e registra. Un messaggio consegnato resta tale anche se lo storico non si salva. */
+  async function deliver(to, message) {
+    await actions.sendText(to, message);
+    try {
+      await state.dbPool.query(`INSERT INTO public.chat_sessions(chat_id,lang,last_active_at)
+        VALUES($1,'it',now()) ON CONFLICT(chat_id) DO UPDATE SET last_active_at=now()`,[to]);
+      await state.dbPool.query(`INSERT INTO public.chat_messages(chat_id,direction,body)
+        VALUES($1,'out',$2)`,[to,message]);
+      return true;
+    } catch { return false; }
+  }
+  const undelivered = (res, error) => (error?.code === 'WHATSAPP_NOT_READY' ? res.status(503).json({ ok: false, error: 'client_not_ready' }) :
+    res.status(502).json({ ok: false, error: error?.outcome === 'unknown' ? 'delivery_unknown' : 'send_failed' }));
+  app.post('/api/appointments/notify', async (req, res) => {
+    let notice;
+    try { notice = await buildNotice(state.dbPool, { id: req.body?.id, kind: req.body?.kind }); }
+    catch (error) { return res.status(error.status || 503).json({ ok: false, error: error.status ? error.code : 'notice_unavailable' }); }
+    if (!state.online || typeof actions?.sendText !== 'function') return res.status(503).json({ ok: false, error: 'client_not_ready' });
+    try { return res.json({ ok: true, recorded: await deliver(notice.chatId, notice.text) }); }
+    catch (error) { return undelivered(res, error); }
+  });
   app.post('/api/send', async (req, res) => {
     const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
     const rawMessage = req.body?.message ?? req.body?.msg;
@@ -258,20 +293,8 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
     try {
       // Only explicit operator takeover pauses the bot. Booking notifications must not.
       if (req.body?.handoff === true) await setChatPaused(state.dbPool, to, true);
-      await actions.sendText(to, message);
-      let recorded = true;
-      try {
-        await state.dbPool.query(`INSERT INTO public.chat_sessions(chat_id,lang,last_active_at)
-          VALUES($1,'it',now()) ON CONFLICT(chat_id) DO UPDATE SET last_active_at=now()`,[to]);
-        await state.dbPool.query(`INSERT INTO public.chat_messages(chat_id,direction,body)
-          VALUES($1,'out',$2)`,[to,message]);
-      } catch { recorded = false; }
-      // A delivered message remains delivered even when history recording failed.
-      return res.json({ ok: true, recorded });
-    } catch (error) {
-      if (error?.code === 'WHATSAPP_NOT_READY') return res.status(503).json({ ok: false, error: 'client_not_ready' });
-      return res.status(502).json({ ok: false, error: error?.outcome === 'unknown' ? 'delivery_unknown' : 'send_failed' });
-    }
+      return res.json({ ok: true, recorded: await deliver(to, message) });
+    } catch (error) { return undelivered(res, error); }
   });
   app.use((err, _req, res, _next) => {
     const status = err.type === 'entity.too.large' ? 413 : 400;

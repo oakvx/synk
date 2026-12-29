@@ -6,7 +6,7 @@ Snapshot tecnico dell'**8 novembre 2026**. Questa è ancora una RC ricostruita, 
 
 | Area | Comportamento e confine |
 | --- | --- |
-| Setup | Wizard PowerShell per nome, team, trattamenti, abilitazioni e orari. Validatore Node canonico prima delle modifiche DB; niente template dimostrativi accettati come configurazione reale. Il nome salone viene inizializzato una sola volta. |
+| Setup | Wizard PowerShell per nome, team, servizi, abilitazioni e orari. Validatore Node canonico prima delle modifiche DB; niente template dimostrativi accettati come configurazione reale. Il nome salone viene inizializzato una sola volta. |
 | File privati | Importazione bounded/create-only, UTF-8 senza BOM e permessi locali. Riprendere non cambia i file esistenti. Correzione esplicita prima del primo import, solo a servizi fermi, con backup, verifica pertinente e rollback del file rifiutato. Non è rinnovo/rotazione in produzione. |
 | Ambiente | Genera solo i segreti mancanti/dimostrativi; rifiuta di cambiare alla cieca la password di un volume DB esistente. Non trasforma uso privato in un bypass firma/HWID. |
 | Docker | Rifiuta daemon remoto e motore Windows; sonda Compose, attende Desktop, limita i processi diagnostici. Rifiuta container del medesimo progetto associati a un'altra cartella. Lo stesso guard si applica anche a update, restore, export, riconciliazione e AI tramite la libreria comune. |

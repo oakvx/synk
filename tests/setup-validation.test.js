@@ -41,7 +41,7 @@ const cases = [
 for (const [label, change] of cases) test('setup validation rejects ' + label, () => {
   const config = change(valid());
   assert.ok(validateSalonConfig(config).length > 0);
-  assert.throws(() => assertSalonConfig(config), /Configurazione salone:/);
+  assert.throws(() => assertSalonConfig(config), /Configurazione:/);
 });
 test('errors are indexed and never echo salon names or email addresses', () => {
   const config = valid(); config.services.Manicure.professionals = ['private@customer.it'];

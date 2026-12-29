@@ -6,7 +6,8 @@ import { createModule as createFrontDesk } from "./front-desk.js";
 import { detectAppointmentIntent, wantsFirstAvailable } from "../../util/customer-intents.js";
 import { spellOutHour } from "../../util/date-parser.js";
 import { knownClientName } from "../../../services/multi-booking-chat.js";
-import { salonProfile, callUs } from "../../../services/salon-profile.js";
+import { callUs } from "../../../services/salon-profile.js";
+import { bookedMessage, needsApproval } from "../../../services/appointment-notices.js";
 /**
  * conversation/handle-message: extracted from the booking orchestrator.
  * Dependencies are supplied by the compatibility facade (src/core/util.js).
@@ -36,7 +37,6 @@ export function createModule(dependencies, shared) {
     _svcNormText,
     _svcTokensFromText,
     acquireSoftHold,
-    appendUserMessage,
     atNoon,
     bestServiceBySynonyms,
     buildAvailabilityCompactMessage,
@@ -169,7 +169,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
   const lifecycle = await prepareMessageLifecycle({client, chatId, textRaw, state, __isReenter});
   state = lifecycle.state;
   if (lifecycle.stopped) return "";
-  // Vale anche se prima si deve ancora scegliere il trattamento
+  // Vale anche se prima si deve ancora scegliere il servizio
   if (!__isReenter && wantsFirstAvailable(textRaw)) { ensureContext(state); state.context.asap = true; }
   if (await routeFrontDesk({client, chatId, textRaw, state, tools, __isReenter})) return "";
   // A chi e' gia' cliente non si richiede il nome: compare nel riepilogo e si puo' cambiare li'.
@@ -329,8 +329,8 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
       } else {
         const no = /^\s*no\b/i.test(text);
         await reply(client, chatId, no ?
-          "Cosa cambio? Scrivi *giorno*, *orario* o *trattamento*. Se non vuoi più prenotare scrivi *annulla*." :
-          "Rispondi *sì* per confermare, oppure scrivi *giorno*, *orario* o *trattamento* per cambiarli.", { noFooter: true });
+          "Cosa cambio? Scrivi *giorno*, *orario* o *servizio*. Se non vuoi più prenotare scrivi *annulla*." :
+          "Rispondi *sì* per confermare, oppure scrivi *giorno*, *orario* o *servizio* per cambiarli.", { noFooter: true });
         return "";
       }
     }
@@ -390,7 +390,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
       const col = state.collected || {};
       const parts = [];
 
-      if (col.service) parts.push(`• Trattamento: *${col.service}*`);
+      if (col.service) parts.push(`• Servizio: *${col.service}*`);
       if (col.professionalAny) parts.push(`• Professionista: *chiunque*`);
       else if (col.professionalName) parts.push(`• Professionista: *${col.professionalName}*`);
 
@@ -408,7 +408,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
       const missing = firstMissingField(col);
       const next =
         missing === "service" ?
-          "Mi manca solo il *trattamento*: cosa vuoi fare? " :
+          "Mi manca solo il *servizio*: cosa vuoi fare? " :
           missing === "when" ?
             "Mi manca solo il *giorno*: per quando? " :
             missing === "time" ?
@@ -424,13 +424,6 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
         noFooter: true
       });
       return "";
-    }
-
-    // Salva messaggio utente nella cronologia
-    if (!__isReenter) try {
-      await appendUserMessage(chatId, text);
-    } catch (e) {
-      log("warn", "[APPEND] Failed to save user message", e?.message || e);
     }
 
     const pureNumber = /^\s*\d+\s*[\).]?\s*$/;
@@ -474,7 +467,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
           }); //  FIX Bug #17
         }
 
-        // Nuovo stato booking (riparto da scelta trattamento)
+        // Nuovo stato booking (riparto da scelta servizio)
         state = getState(chatId);
         state.edit = null;
         ensureContext(state);
@@ -492,7 +485,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
         pending.set(chatId, state);
 
         // Passaggio diretto senza messaggi di annullamento
-        await reply(client, chatId, "Ok! Che trattamento vuoi fare? ");
+        await reply(client, chatId, "Ok! Che servizio vuoi fare? ");
         return "";
       }
     }
@@ -770,7 +763,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
             svcScore = bestScore;
             out.serviceAutoPicked = true;
           }
-          // Ambiguo: più trattamenti vicini -> lista scelta (TUTTI i candidati vicini)
+          // Ambiguo: più servizi vicini -> lista scelta (TUTTI i candidati vicini)
           else if (candidatesNear.length >= 2 && bestScore >= HINT && secondScore >= HINT && gap < AMBIG_DELTA) {
             out.serviceCandidates = candidatesNear;
           }
@@ -1261,7 +1254,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
                 noFooter: true
               });
             } else {
-              // Info generica - mostra tutti i trattamenti
+              // Info generica - mostra tutti i servizi
               const svcs = cfgServices() || [];
               const lines = svcs.map((s) => {
                 const it = typeof cfgServiceItem === "function" ? cfgServiceItem(s) : null;
@@ -1277,7 +1270,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
                 return `*${label}* • ${price} • ${durTxt}`;
               });
 
-              const msg = ` *I nostri trattamenti:*\n\n` + lines.join("\n\n") + "\n\n _Se vuoi prenotare dimmi giorno e ora!_ ";
+              const msg = ` *I nostri servizi:*\n\n` + lines.join("\n\n") + "\n\n _Se vuoi prenotare dimmi giorno e ora!_ ";
               await reply(client, chatId, msg, {
                 noFooter: true
               });
@@ -1297,7 +1290,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
             pending.set(chatId, state);
 
             // Omonimia: se l'utente scrive un termine generico (es. "ricostruzione"),
-            // espandi la lista con TUTTI i trattamenti che matchano quel termine (nome o sinonimi).
+            // espandi la lista con TUTTI i servizi che matchano quel termine (nome o sinonimi).
             let homToken = null;
             let opts = Array.isArray(col.serviceCandidates) ? col.serviceCandidates.slice() : [];
 
@@ -1388,8 +1381,8 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
               .join("\n");
 
             const header = homToken ?
-              ` “${homToken}” può indicare più trattamenti. Quale intendi?` :
-              ` Quello che hai scritto può indicare più trattamenti. Quale intendi?`;
+              ` “${homToken}” può indicare più servizi. Quale intendi?` :
+              ` Quello che hai scritto può indicare più servizi. Quale intendi?`;
 
             const dayTxt = col.when ?
               (typeof fmtWeekdayDateLongIT === "function" ?
@@ -1411,7 +1404,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
             await reply(
               client,
               chatId,
-              `${recapLine}${header}\n${lines}\n(1-${opts.length})\n*Scrivi un numero o il nome del trattamento!*`
+              `${recapLine}${header}\n${lines}\n(1-${opts.length})\n*Scrivi un numero o il nome del servizio!*`
             );
             return "";
           }
@@ -1471,7 +1464,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
                 noFooter: true
               });
             } catch {
-              await reply(client, chatId, "Va bene. Che trattamento vuoi prenotare? (es. refill gel, semipermanente, pedicure)", {
+              await reply(client, chatId, "Va bene. Che servizio vuoi prenotare?", {
                 noFooter: true
               });
             }
@@ -1505,7 +1498,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
               await reply(
                 client,
                 chatId,
-                ` Non sono sicuro al 100%. Quale trattamento intendi?\n${lines}\n(1-${opts.length})`, {
+                ` Non sono sicuro al 100%. Quale servizio intendi?\n${lines}\n(1-${opts.length})`, {
                 noFooter: true
               }
               );
@@ -1542,7 +1535,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
             // Default: professionista = qualsiasi, salvo esplicita scelta dell'utente
             if (!col.professionalName && !col.professionalEmail && typeof col.professionalAny !== "boolean") col.professionalAny = true;
 
-            // Caso: l'utente dà già giorno/ora ma NON dice il trattamento
+            // Caso: l'utente dà già giorno/ora ma NON dice il servizio
             // Esempio: "voglio un appuntamento il 15 alle 13"
             const __wantsBooking = /\b(prenot|appunt|fiss|posto|disponibil)\w*/i.test(String(msg || ""));
             if (__wantsBooking && !col.service && (col.when || col.time)) {
@@ -1590,7 +1583,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
                 await reply(
                   client,
                   chatId,
-                  `${recap ? `Ok! Ho segnato: ${recap}.\n` : ""}Ora dimmi *che trattamento* vuoi prenotare (es. refill gel, semipermanente, pedicure).`, {
+                  `${recap ? `Ok! Ho segnato: ${recap}.\n` : ""}Ora dimmi *che servizio* vuoi prenotare.`, {
                   noFooter: true
                 }
                 );
@@ -1615,7 +1608,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
               }
             } catch { }
 
-            // Trattamento chiaro: si prosegue con cio' che manca. Il riepilogo arriva una volta, alla fine.
+            // Servizio chiaro: si prosegue con cio' che manca. Il riepilogo arriva una volta, alla fine.
             ensureContext(state);
             state.context.partHint = String(msg).match(/\b(mattin|pomerigg|ser)(?:a|ata|io|e)\b/i)?.[1]?.toLowerCase() || null;
             // "quanto dura la piega" e poi "domani alle 10": si parla ancora della piega
@@ -1987,10 +1980,10 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
     if (!__isReenter && __isInitialForFallback && !pureNumber.test(text) && !((looksLikeBooking(t) || __intentHint === "appointment") || __intentHint === "appointment") && !__wantsEditHere && !__wantsInfoHere) {
       await reply(client, chatId,
         "Non sono sicuro di aver capito. Posso aiutarti così:\n\n" +
-        "• *prenota*, oppure scrivi trattamento, giorno e ora\n" +
+        "• *prenota*, oppure scrivi servizio, giorno e ora\n" +
         "• *modifica* o *disdici* un appuntamento già preso\n" +
-        "• *info* per trattamenti e prezzi\n" +
-        "• *persona* per parlare con il salone", { noFooter: true });
+        "• *info* per servizi e prezzi\n" +
+        "• *persona* per parlare con noi", { noFooter: true });
       return "";
     }
 
@@ -2018,7 +2011,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
       const txt = String(text || "").trim();
 
       if (!pros.length) {
-        await reply(client, chatId, "Nessun professionista configurato. Contatta il salone.");
+        await reply(client, chatId, "Nessun professionista configurato. Contattaci direttamente.");
         state.step = "collect";
         pending.set(chatId, state);
         return "";
@@ -2134,7 +2127,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
 
             state.context.preferredService = null;
             col.service = null;
-            await reply(client, chatId, ` *${chosen.name}* non esegue *${preSvc}*.\nSeleziona un altro trattamento:`);
+            await reply(client, chatId, ` *${chosen.name}* non esegue *${preSvc}*.\nSeleziona un altro servizio:`);
           }
         }
 
@@ -2203,7 +2196,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
 
             state.context.preferredService = null;
             col.service = null;
-            await reply(client, chatId, ` *${hit.name}* non esegue *${preSvc}*.\nSeleziona un altro trattamento:`);
+            await reply(client, chatId, ` *${hit.name}* non esegue *${preSvc}*.\nSeleziona un altro servizio:`);
           }
         }
 
@@ -2286,7 +2279,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
           state.step = "choose_day";
           pending.set(chatId, state);
 
-          await reply(client, chatId, ` Trattamento selezionato: *${col.service}*.\nOra dimmi il giorno (es. "domani", "23 ottobre").`);
+          await reply(client, chatId, ` Servizio selezionato: *${col.service}*.\nOra dimmi il giorno (es. "domani", "23 ottobre").`);
           return "";
         }
 
@@ -2344,7 +2337,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
         const alreadyAsked = state.step === "choose_service" && !__isReenter;
         state.step = "choose_service";
         pending.set(chatId, state);
-        await reply(client, chatId, alreadyAsked ? `Non lo trovo fra i nostri trattamenti.\n\n${svcMsg}` : svcMsg, { noFooter: true });
+        await reply(client, chatId, alreadyAsked ? `Non lo trovo fra i nostri servizi.\n\n${svcMsg}` : svcMsg, { noFooter: true });
         return "";
       }
 
@@ -2363,7 +2356,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
           chatId,
           ` *${svc}* non è disponibile con *${proNameByEmailSafe(proEmail)}*.\n` +
           ` Disponibile con: ${who}\n\n` +
-          ` Scegli un altro trattamento tra quelli disponibili per *${proNameByEmailSafe(proEmail)}* (vedi lista sotto).`
+          ` Scegli un altro servizio tra quelli disponibili per *${proNameByEmailSafe(proEmail)}* (vedi lista sotto).`
         );
         state.step = "choose_service";
         pending.set(chatId, state);
@@ -2393,7 +2386,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
                 client,
                 chatId,
                 (chk.reason || "Questo servizio non è disponibile con il professionista selezionato.") +
-                "\n\nScegli un altro trattamento."
+                "\n\nScegli un altro servizio."
               );
               return "";
             }
@@ -2414,7 +2407,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
 
       const col = state.collected || (state.collected = {});
 
-      // Se manca il trattamento ma arriva un numero, probabilmente l'utente sta rispondendo alla lista servizi
+      // Se manca il servizio ma arriva un numero, probabilmente l'utente sta rispondendo alla lista servizi
       if (!col.service) {
         const raw = String(msg || "").trim();
 
@@ -2428,7 +2421,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
             return "";
           }
 
-          await reply(client, chatId, "Perfetto. Ora scegli il trattamento: rispondi con il numero della lista (es. 4).", {
+          await reply(client, chatId, "Perfetto. Ora scegli il servizio: rispondi con il numero della lista (es. 4).", {
             noFooter: true
           });
           return "";
@@ -2436,7 +2429,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
 
         state.step = "choose_service";
         pending.set(chatId, state);
-        await reply(client, chatId, "Prima dimmi che trattamento vuoi prenotare ", {
+        await reply(client, chatId, "Prima dimmi che servizio vuoi prenotare ", {
           noFooter: true
         });
         return "";
@@ -2509,7 +2502,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
         }
       } catch { }
 
-      // Quick command: cambio trattamento durante il flow
+      // Quick command: cambio servizio durante il flow
       if (/\b(?:cambia|modifica)\s+(?:il\s+)?(?:trattament\w*|serviz\w*)\b/i.test(userInput)) {
         // reset servizio e torna alla lista
         col.service = null;
@@ -2870,7 +2863,7 @@ async function handleMessage(client, chatId, textRaw, tools = {}) {
       if (!col.service) {
         state.step = "choose_service";
         pending.set(chatId, state);
-        await reply(client, chatId, "Perfetto! Dimmi che trattamento vuoi prenotare ");
+        await reply(client, chatId, "Perfetto! Dimmi che servizio vuoi prenotare ");
         return "";
       }
       if (!col.when || !Array.isArray(col.options) || col.options.length === 0) {
@@ -3409,11 +3402,11 @@ Vuoi provare un altro giorno?`
     const __isEditFlowNow = typeof state.step === "string" && state.step.startsWith("edit_");
     if (!__isEditFlowNow) {
 
-      // Safety: senza trattamento non confermare mai la prenotazione
+      // Safety: senza servizio non confermare mai la prenotazione
       if (!col.service) {
         state.step = "choose_service";
         pending.set(chatId, state);
-        await reply(client, chatId, "Prima dimmi che trattamento vuoi prenotare ", {
+        await reply(client, chatId, "Prima dimmi che servizio vuoi prenotare ", {
           noFooter: true
         });
         return "";
@@ -3607,7 +3600,7 @@ Prova così: domani • lunedì • 15 dicembre`);
           const pros = getAllProsList();
 
           if (!pros.length) {
-            await reply(client, chatId, "Nessun professionista configurato. Contatta il salone.");
+            await reply(client, chatId, "Nessun professionista configurato. Contattaci direttamente.");
             pending.set(chatId, state);
             return "";
           }
@@ -3710,14 +3703,14 @@ Prova così: domani • lunedì • 15 dicembre`);
               client,
               chatId,
               (chkFinal.reason || "Questo servizio non è disponibile con il professionista selezionato.") +
-              "\n\nScegli un altro trattamento."
+              "\n\nScegli un altro servizio."
             );
             return "";
           }
         }
       } catch (e) {
         log("error", "validateProfessionalForService(final) failed", e?.stack || e?.message || e);
-        await reply(client, chatId, "Errore tecnico durante la validazione del trattamento. Riprova tra poco o contatta il salone.");
+        await reply(client, chatId, "Errore tecnico durante la validazione del servizio. Riprova tra poco oppure contattaci direttamente.");
         return "";
       }
     }
@@ -3811,7 +3804,7 @@ Prova così: domani • lunedì • 15 dicembre`);
         `*${fmtWeekdayDateLongIT(start, { capitalizeWeekday: false })} alle ${col.time}*${proName ? ` con ${proName}` : ""}`,
         `A nome di ${col.customerName}`,
         "",
-        "Confermi? Rispondi *sì*, oppure scrivi cosa cambiare (giorno, orario, trattamento, nome).",
+        "Confermi? Rispondi *sì*, oppure scrivi cosa cambiare (giorno, orario, servizio, nome).",
       ].join("\n"), { noFooter: true });
       return "";
     }
@@ -3907,7 +3900,7 @@ Prova così: domani • lunedì • 15 dicembre`);
       });
       state.step = "choose_service";
       pending.set(chatId, state);
-      await reply(client, chatId, "Servizio non configurato.\n\nScegli un altro trattamento.");
+      await reply(client, chatId, "Servizio non configurato.\n\nScegli un altro servizio.");
       return "";
     }
 
@@ -3916,7 +3909,7 @@ Prova così: domani • lunedì • 15 dicembre`);
     if (!__proId) {
       log('error', '[BOOKING] professional_id missing; cannot enforce overlap constraint');
       await reply(client, chatId,
-        'Il professionista selezionato non è ancora configurato correttamente. Contatta il salone.');
+        'Il professionista selezionato non è ancora configurato correttamente. Contattaci direttamente.');
       return '';
     }
 
@@ -3988,7 +3981,7 @@ Prova così: domani • lunedì • 15 dicembre`);
         endTime: new Date(__endMs).toISOString(),
 
         durationMin,
-        status: "confirmed",
+        status: needsApproval() ? "pending" : "confirmed",
         createdAt: new Date().toISOString(),
       };
 
@@ -4031,7 +4024,7 @@ Prova così: domani • lunedì • 15 dicembre`);
         }
       }
 
-      await reply(client, chatId, " Errore durante il salvataggio. Riprova o contatta il salone.");
+      await reply(client, chatId, " Errore durante il salvataggio. Riprova, oppure contattaci direttamente.");
       return "";
     }
 
@@ -4092,15 +4085,7 @@ Prova così: domani • lunedì • 15 dicembre`);
         _fmtBookingLine(tmpBooking) :
         `${col.service}${proLine} ${formatDateWithWeekdayIT(start)} alle ${hh}:${mi}.`;
 
-    const { address, notice } = salonProfile();
-    await reply(client, chatId, [
-      "Prenotazione confermata.",
-      `*${line}*`,
-      ...(address ? [`Ci trovi in ${address}.`] : []),
-      ...(notice ? ["", notice] : []),
-      "",
-      "Per spostarla o disdirla scrivimi quando vuoi.",
-    ].join("\n"), { noFooter: true });
+    await reply(client, chatId, bookedMessage(line), { noFooter: true });
 
     return "";
 
