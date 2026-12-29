@@ -178,8 +178,9 @@ async function appointmentAt(minutes,status='confirmed'){
   const id=Number((await pool.query(`INSERT INTO public.appointments(client_id,professional_id,service_id,start_time,end_time,status)
     VALUES($1,$2,$3,now()+$4*interval '1 minute',now()+($4+30)*interval '1 minute',$5) RETURNING appointment_id`,[ids.client,ids.pro,ids.service,minutes,status])).rows[0].appointment_id);
   await pool.query("INSERT INTO public.appointment_calendar(appointment_id,provider,event_id,calendar_id) VALUES($1,'gcal',$2,'operator@example.com')",[id,'evt'+id]);
-  const change=async status=>{const {updated_at}=(await pool.query('SELECT updated_at::text FROM public.appointments WHERE appointment_id=$1',[id])).rows[0];
-    return request('db_appointment_cancel',{method:'POST',body:{id,updatedAt:updated_at,status}});};
+  // la versione si legge dalla dashboard: il testo dell'ora dipende dal fuso della sua connessione
+  const version=async()=>{const url=base+'/?route=db_appointments&mode=all&limit=1000';const rows=(await (await fetch(url,{headers:{Cookie:cookie}})).json()).appointments;return rows.find(row=>Number(row.appointment_id)===id).updated_at;};
+  const change=async status=>request('db_appointment_cancel',{method:'POST',body:{id,updatedAt:await version(),status}});
   return {id,change,status:async()=>(await pool.query('SELECT status FROM public.appointments WHERE appointment_id=$1',[id])).rows[0].status};
 }
 test('a pending request can be accepted, and acceptance rechecks Google first',async()=>{
