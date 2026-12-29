@@ -2,11 +2,7 @@ import { createModule as createCalendar0 } from './gcal/auth.js';
 import { createModule as createCalendar1 } from './gcal/retry.js';
 import { createModule as createCalendar2 } from './gcal/events.js';
 import { createModule as createCalendar3 } from './gcal/event-format.js';
-import { createModule as createCalendar4 } from './gcal/availability.js';
-import pkg from 'rrule';
-const {
-  rrulestr
-} = pkg;
+import { createBusyReader } from './gcal/busy.js';
 import {
   google
 } from 'googleapis';
@@ -43,12 +39,6 @@ function __timeToHHMM(v) {
   const m = s.match(/^(\d{1,2}):(\d{2})/);
   if (!m) return null;
   return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
-}
-
-function __isoDow(d) {
-  const D = d instanceof Date ? d : new Date(d);
-  const js = D.getDay(); // 0..6, 0=Sun
-  return js === 0 ? 7 : js; // 1..7, 7=Sun
 }
 
 function __jsDowFromIso(iso) {
@@ -386,28 +376,6 @@ export async function updateCalendarEvent(...args) {
 }
 
 
-// verifica unavailability
-function matchesUnavailability(...args) {
-  return __gcalModules.availability.matchesUnavailability(...args);
-}
-export function isAvailable(...args) {
-  return __gcalModules.availability.isAvailable(...args);
-}
-
-// calcola slot liberi
-function computeSlots(...args) {
-  return __gcalModules.availability.computeSlots(...args);
-}
-
-export async function getFreeSlotsForProfessional(...args) {
-  return __gcalModules.availability.getFreeSlotsForProfessional(...args);
-}
-
-// ottiene slot per tutti i pro per un giorno
-export async function getFreeSlotsForDay(...args) {
-  return __gcalModules.availability.getFreeSlotsForDay(...args);
-}
-
 // --------- Utilities for fuzzy matching ---------
 /**
  * Cancella un evento da Google Calendar gestendo errori specifici.
@@ -439,7 +407,6 @@ const __gcalDependencies = {
   RETRY_BACKOFF_MS,
   RETRY_COUNT,
   SCOPES,
-  __isoDow,
   _retry,
   buildTreatmentEvent,
   ensureCalendarAccess,
@@ -449,7 +416,6 @@ const __gcalDependencies = {
   path,
   resolveCalendarId,
   retry,
-  rrulestr,
 };
 const __gcalShared = {
   get services() { return services; },
@@ -470,9 +436,9 @@ const __gcalShared = {
 const __gcalModules = Object.create(null);
 __gcalModules.auth = createCalendar0(__gcalDependencies, __gcalShared);
 __gcalModules.retry = createCalendar1(__gcalDependencies, __gcalShared);
+export const { busyByCalendar, clear: clearBusyCache } = createBusyReader({ getCalendarClient });
 __gcalModules.events = createCalendar2(__gcalDependencies, __gcalShared);
 __gcalModules.event_format = createCalendar3(__gcalDependencies, __gcalShared);
-__gcalModules.availability = createCalendar4(__gcalDependencies, __gcalShared);
 
 /** Change only event dates, never regenerate summary, attendees or client data. */
 export async function patchCalendarSchedule({eventId, start, end, calendarId=process.env.CALENDAR_ID}) {

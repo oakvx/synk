@@ -298,14 +298,16 @@ async function upsertAppointmentFlags(db, appointmentId, booking) {
   const now = new Date().toISOString();
   const confirmAt = toISO(booking.confirmAskedAt) || (booking.confirmAsked ? now : null);
   const reviewAt = toISO(booking.reviewAskedAt) || (booking.reviewAsked ? now : null);
-  if (!confirmAt && !reviewAt) return;
+  const reminderAt = toISO(booking.reminder24hSentAt) || (booking.reminder24hSent ? now : null);
+  if (!confirmAt && !reviewAt && !reminderAt) return;
   await db.query(`
-    INSERT INTO appointment_flags(appointment_id, confirm_asked_at, review_asked_at)
-    VALUES ($1, $2::timestamptz, $3::timestamptz)
+    INSERT INTO appointment_flags(appointment_id, confirm_asked_at, review_asked_at, reminder_sent_at)
+    VALUES ($1, $2::timestamptz, $3::timestamptz, $4::timestamptz)
     ON CONFLICT (appointment_id) DO UPDATE SET
       confirm_asked_at=COALESCE(appointment_flags.confirm_asked_at, EXCLUDED.confirm_asked_at),
-      review_asked_at=COALESCE(appointment_flags.review_asked_at, EXCLUDED.review_asked_at)
-  `, [appointmentId, confirmAt, reviewAt]);
+      review_asked_at=COALESCE(appointment_flags.review_asked_at, EXCLUDED.review_asked_at),
+      reminder_sent_at=COALESCE(appointment_flags.reminder_sent_at, EXCLUDED.reminder_sent_at)
+  `, [appointmentId, confirmAt, reviewAt, reminderAt]);
 }
 
 async function upsertAppointment(db, booking) {
@@ -396,9 +398,9 @@ async function upsertAppointment(db, booking) {
         INSERT INTO appointment_calendar(appointment_id, provider, event_id, calendar_id)
         VALUES ($1,'gcal',$2,$3)
         ON CONFLICT (appointment_id) DO UPDATE SET event_id=EXCLUDED.event_id,
-          calendar_id=EXCLUDED.calendar_id;
+          calendar_id=COALESCE(appointment_calendar.calendar_id, EXCLUDED.calendar_id);
         `,
-        [appointmentId, eventId, process.env.CALENDAR_ID || null]
+        [appointmentId, eventId, booking?.calendarId || process.env.CALENDAR_ID || null]
       );
     }
 
@@ -426,7 +428,7 @@ async function upsertAppointment(db, booking) {
   if (eventId) {
     await db.query(
       `INSERT INTO appointment_calendar(appointment_id, provider, event_id, calendar_id) VALUES ($1,'gcal',$2,$3);`,
-      [newId, eventId, process.env.CALENDAR_ID || null]
+      [newId, eventId, booking?.calendarId || process.env.CALENDAR_ID || null]
     );
   }
 
@@ -437,6 +439,23 @@ async function upsertAppointment(db, booking) {
 
   await upsertAppointmentFlags(db, newId, booking);
   return newId;
+}
+
+/** Inserisce o aggiorna una prenotazione e restituisce il suo appointment_id. */
+export async function upsertBookingNormPg(booking) {
+  await initBookingsNormDbPg();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const id = await upsertAppointment(client, booking);
+    await client.query("COMMIT");
+    return Number(id);
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function bulkUpsertBookingsNormPg(items) {
@@ -464,13 +483,87 @@ export async function bulkUpsertBookingsNormPg(items) {
   }
 }
 
-export async function listBookingsNormPg() {
+/**
+ * Aggiorna SOLO i campi indicati di UN appuntamento, partendo da cio' che c'e'
+ * nel database e non dalla copia in memoria del bot. Prima ogni modifica
+ * riscriveva l'intera cache: una disdetta su WhatsApp poteva riportare indietro
+ * gli spostamenti fatti nel frattempo dalla dashboard.
+ * Restituisce la riga aggiornata, oppure null se l'appuntamento non esiste.
+ */
+export async function patchBookingNormPg({ appointmentId = null, eventId = null }, patch = {}) {
+  if (!appointmentId && !eventId) return null;
+  await initBookingsNormDbPg();
+  const client = await pool.connect();
+  let id;
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(`
+      SELECT a.appointment_id, a.client_id, a.professional_id, a.start_time, a.end_time, a.status,
+        (SELECT count(*)::integer FROM appointment_services x WHERE x.appointment_id=a.appointment_id) AS services
+      FROM appointments a
+      LEFT JOIN appointment_calendar cal ON cal.appointment_id=a.appointment_id
+      WHERE ${appointmentId ? 'a.appointment_id=$1' : 'cal.event_id=$1'}
+      FOR UPDATE OF a`, [appointmentId || eventId]);
+    const row = found.rows[0];
+    if (!row) { await client.query("ROLLBACK"); return null; }
+    id = Number(row.appointment_id);
+
+    const sets = [], values = [id];
+    const set = (sql, value) => { values.push(value); sets.push(sql.replace('?', `$${values.length}`)); };
+    if (patch.status) set("status=?", normalizeStatus(patch.status));
+
+    if (patch.professionalEmail) {
+      const pro = await client.query(
+        "SELECT professional_id FROM professional_emails WHERE lower(email)=lower($1) LIMIT 1", [patch.professionalEmail]);
+      if (!pro.rowCount) throw new Error("professional_id inesistente");
+      set("professional_id=?", pro.rows[0].professional_id);
+    }
+
+    const startISO = toISO(patch.startTime);
+    const newMinutes = Number(patch.durationMin) || 0;
+    if (startISO || newMinutes > 0) {
+      // Con piu' trattamenti la durata totale non si ricalcola da uno solo.
+      const keep = Date.parse(row.end_time) - Date.parse(row.start_time);
+      const length = row.services > 1 || newMinutes <= 0 ? keep : newMinutes * 60_000;
+      const start = startISO || new Date(row.start_time).toISOString();
+      set("start_time=?::timestamptz", start);
+      set("end_time=?::timestamptz", new Date(Date.parse(start) + length).toISOString());
+      if (row.services === 1 && newMinutes > 0) {
+        await client.query("UPDATE appointment_services SET duration_min=$2 WHERE appointment_id=$1", [id, newMinutes]);
+      }
+    }
+    if (sets.length) {
+      await client.query(`UPDATE appointments SET ${sets.join(", ")}, updated_at=now() WHERE appointment_id=$1`, values);
+    }
+    if (patch.calendarId) {
+      await client.query("UPDATE appointment_calendar SET calendar_id=$2 WHERE appointment_id=$1", [id, patch.calendarId]);
+    }
+    const name = String(patch.customerName || "").trim();
+    if (name) await client.query("UPDATE clients SET full_name=$2 WHERE client_id=$1", [row.client_id, name.slice(0, 120)]);
+    await upsertAppointmentFlags(client, id, patch);
+    // Un nuovo orario e' un nuovo impegno: i promemoria vanno rimandati.
+    if (startISO && Date.parse(startISO) !== Date.parse(row.start_time)) {
+      await client.query("UPDATE appointment_flags SET confirm_asked_at=NULL, reminder_sent_at=NULL WHERE appointment_id=$1", [id]);
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+  return (await listBookingsNormPg({ appointmentId: id }))[0] || null;
+}
+
+export async function listBookingsNormPg({ appointmentId = null } = {}) {
   await initBookingsNormDbPg();
 
   // 1 riga per appointment (prendiamo 1 servizio + 1 phone + 1 whatsapp + 1 email)
   const res = await pool.query(`
     SELECT
+      a.appointment_id AS appointment_id,
       cal.event_id AS event_id,
+      cal.calendar_id AS calendar_id,
 
       c.full_name AS customer_name,
 
@@ -484,6 +577,8 @@ export async function listBookingsNormPg() {
 
       svc.service_name AS service_name,
       svc.duration_min AS duration_min,
+      allsvc.label AS service_label,
+      allsvc.total AS service_count,
 
       a.start_time,
       a.end_time,
@@ -491,7 +586,8 @@ export async function listBookingsNormPg() {
       a.created_at,
       a.updated_at,
       af.confirm_asked_at,
-      af.review_asked_at
+      af.review_asked_at,
+      af.reminder_sent_at
     FROM appointments a
     LEFT JOIN appointment_calendar cal ON cal.appointment_id = a.appointment_id
     LEFT JOIN appointment_flags af ON af.appointment_id = a.appointment_id
@@ -527,12 +623,21 @@ export async function listBookingsNormPg() {
       FROM appointment_services aps
       JOIN services s ON s.service_id = aps.service_id
       WHERE aps.appointment_id = a.appointment_id
-      ORDER BY s.service_name ASC
+      ORDER BY aps.sort_order ASC, s.service_name ASC
       LIMIT 1
     ) svc ON true
 
+    LEFT JOIN LATERAL (
+      SELECT string_agg(s.service_name, ' + ' ORDER BY aps.sort_order, s.service_name) AS label,
+        count(*)::integer AS total
+      FROM appointment_services aps
+      JOIN services s ON s.service_id = aps.service_id
+      WHERE aps.appointment_id = a.appointment_id
+    ) allsvc ON true
+
+    WHERE ($1::bigint IS NULL OR a.appointment_id = $1::bigint)
     ORDER BY a.start_time ASC, a.updated_at DESC, a.appointment_id DESC;
-  `);
+  `, [appointmentId]);
 
   const out = [];
   for (const r of res.rows || []) {
@@ -544,8 +649,13 @@ export async function listBookingsNormPg() {
     const startMs = startISO ? Date.parse(startISO) : null;
     const endMs = endISO ? Date.parse(endISO) : null;
 
+    const serviceCount = Number(r.service_count) || 0;
+    const totalMinutes = Number.isFinite(startMs) && Number.isFinite(endMs) ? Math.round((endMs - startMs) / 60_000) : 0;
+
     out.push({
+      appointmentId: Number(r.appointment_id),
       eventId: r.event_id || null,
+      calendarId: r.calendar_id || null,
 
       customerName: r.customer_name || null,
       clientPhone: r.client_phone || null,
@@ -557,7 +667,10 @@ export async function listBookingsNormPg() {
       service_id: r.primary_service_id ? Number(r.primary_service_id) : null,
 
       service: r.service_name || null,
-      durationMin: Number(r.duration_min) || null,
+      serviceLabel: r.service_label || r.service_name || null,
+      serviceCount,
+      // Con piu' trattamenti conta il blocco intero, non il primo della lista.
+      durationMin: (serviceCount > 1 ? totalMinutes : Number(r.duration_min)) || null,
 
       startTime: startISO,
       endTime: endISO,
@@ -569,6 +682,8 @@ export async function listBookingsNormPg() {
       confirmAskedAt: r.confirm_asked_at ? new Date(r.confirm_asked_at).toISOString() : null,
       reviewAsked: Boolean(r.review_asked_at),
       reviewAskedAt: r.review_asked_at ? new Date(r.review_asked_at).toISOString() : null,
+      reminder24hSent: Boolean(r.reminder_sent_at),
+      reminder24hSentAt: r.reminder_sent_at ? new Date(r.reminder_sent_at).toISOString() : null,
       createdAt: createdISO,
       updatedAt: updatedISO,
     });

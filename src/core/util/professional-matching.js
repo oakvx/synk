@@ -1,121 +1,54 @@
 /** Name matching and free-text selection for salon professionals and bookings. */
 import { simpleNorm } from "./text-utils.js";
-import { isTypoClose, typoMaxDist } from "./fuzzy-matching.js";
+import { isTypoClose } from "./fuzzy-matching.js";
 
 const _n = (value) => simpleNorm(String(value || "")).trim();
 const _tok = (value) => _n(value).split(/\s+/).filter(Boolean);
 
-// Stopword comuni: non aiutano a identificare un nome
-const __PRO_STOP = new Set([
-  "la", "il", "lo", "i", "gli", "le", "un", "uno", "una", "con", "da", "dal", "dalla", "dallo", "dall", "dall'", "dei", "degli", "delle",
-  "di", "de", "del", "dello", "della", "a", "ad", "al", "allo", "alla", "ai", "agli", "alle", "per", "su", "in", "nel", "nello", "nella",
-  "nei", "negli", "nelle", "e", "ed", "o"
-]);
+// Le persone di cui si parla, non quelle a cui si chiede: "sono Giulia Rossi", "per mia figlia Marta".
+const ABOUT_CLIENT = /\b(?:sono|mi chiamo|a nome(?: di)?|nome|(?:per |con |e )?(?:mi[ao]|mie|miei) \p{L}+)\s+\p{L}+(?:\s+\p{L}+)?/gu;
+const ASK_BEFORE = '(?:con|da|dal|dalla|preferi\\p{L}*|vorrei|voglio|meglio|solo)\\s+(?:la\\s+|il\\s+|l )?';
+const ASK_AFTER = '\\s+(?:ha|e|c|lavora|riesce|puo|sarebbe|libera|libero|disponibile)(?!\\p{L})';
+// Parole che accompagnano il nome senza farne un nome e cognome
+const FILLER = new Set(['si', 'ok', 'grazie', 'per', 'favore', 'la', 'il', 'con', 'da', 'preferisco', 'meglio', 'sempre', 'anche', 'va', 'bene', 'allora', 'pure']);
 
-function _proNameTokens(name) {
-  return _tok(name)
-    .map((t) => t.trim())
-    .filter((t) => t && t.length >= 3 && !__PRO_STOP.has(t) && (/^[\p{L}]+$/u).test(t));
-}
+const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const has = (text, body) => new RegExp(`(?<!\\p{L})${body}(?!\\p{L})`, 'u').test(text);
 
 /**
- * Match professionista dentro una frase (es. "con la Diana hai tempo mercoledì?")
- * - accetta anche solo nome (token) se univoco tra i pro
+ * L'operatrice richiesta in una frase libera, o null. Regole, dalla piu' certa:
+ * nome e cognome; nome o cognome dopo "con/da/preferisco"; il solo nome, se il messaggio non e'
+ * a sua volta un nome e cognome (una cliente puo' chiamarsi come chi lavora in salone).
+ * Refusi: solo sul nome proprio dopo "con", una lettera. "Venerdi" non e' "Verdi".
  */
 export function matchProFromFreeText(raw, list) {
-  const s = _n(raw);
-  if (!s) return null;
+  const text = _tok(String(raw || '').replace(/['’]/g, ' ')).join(' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const pros = (list || []).filter(p => _n(p?.name)).map(p => {
+    const tokens = _tok(p.name);
+    return { p, full: tokens.join(' '), first: tokens[0], last: tokens.length > 1 ? tokens.at(-1) : null };
+  });
+  if (!text || !pros.length) return null;
+  const only = hits => (new Set(hits.map(h => h.p)).size === 1 ? hits[0].p : null);
 
-  const words = _tok(s).filter((t) => t && t.length >= 3 && !__PRO_STOP.has(t) && (/^[\p{L}]+$/u).test(t));
-  if (!words.length) return null;
+  const full = pros.filter(x => x.full.includes(' ') && has(text, escapeRe(x.full)));
+  if (full.length) return only(full);
 
-  const padded = " " + s + " ";
+  const request = text.replace(ABOUT_CLIENT, ' ').replace(/\s+/g, ' ').trim();
+  const asked = pros.filter(x => [x.first, x.last].filter(n => n?.length >= 3)
+    .some(n => has(request, ASK_BEFORE + escapeRe(n)) || has(request, escapeRe(n) + ASK_AFTER)));
+  if (asked.length) return only(asked);
 
-  // 1) match pieno (nome completo) con boundary
-  for (const p of list || []) {
-    const full = _n(p?.name);
-    if (full && padded.includes(" " + full + " ")) return p;
+  const words = request.split(' ');
+  const named = pros.filter(x => x.first.length >= 3 && words.includes(x.first));
+  if (named.length) {
+    const others = words.filter(word => word !== named[0].first && !FILLER.has(word));
+    // "Marta Neri", "Giulia Maria Rossi": e' la cliente che si presenta
+    const personName = words.length <= 3 && others.length > 0 && others.every(word => /^\p{L}+$/u.test(word));
+    return personName ? null : only(named);
   }
 
-  // 2) indicizza token->pro per unicità
-  const tokenToPros = new Map();
-  for (const p of list || []) {
-    const toks = _proNameTokens(p?.name);
-    for (const tok of toks) {
-      const arr = tokenToPros.get(tok) || [];
-      arr.push(p);
-      tokenToPros.set(tok, arr);
-    }
-  }
-
-  // 3) token univoco in frase -> pro certo (anche con piccoli refusi)
-  for (const w of words) {
-    const arr = tokenToPros.get(w);
-    if (arr && arr.length === 1) return arr[0];
-
-    // fuzzy: cerca token “simile” univoco tra i pro
-    if (typeof isTypoClose === "function") {
-      let foundPro = null;
-      let foundCount = 0;
-
-      for (const [tok, pros] of tokenToPros.entries()) {
-        if (!pros || pros.length !== 1) continue;
-
-        const md = Math.min(
-          2,
-          (typeof typoMaxDist === "function") ? typoMaxDist(Math.max(w.length, tok.length)) : 1
-        );
-        if (md <= 0) continue;
-
-        if (isTypoClose(w, tok, md)) {
-          foundCount++;
-          foundPro = pros[0];
-          if (foundCount > 1) break; // non è più “univoco”
-        }
-      }
-
-      if (foundCount === 1 && foundPro) return foundPro;
-    }
-  }
-
-  // 4) fallback: più token in comune (anche fuzzy)
-  let best = null,
-    bestScore = 0;
-  const setW = new Set(words);
-
-  for (const p of list || []) {
-    const toks = _proNameTokens(p?.name);
-    if (!toks.length) continue;
-
-    let hit = 0;
-    for (const tok of toks) {
-      if (setW.has(tok)) {
-        hit++;
-        continue;
-      }
-
-      if (typeof isTypoClose === "function") {
-        const ok = words.some((w) => {
-          const md = Math.min(
-            2,
-            (typeof typoMaxDist === "function") ? typoMaxDist(Math.max(w.length, tok.length)) : 1
-          );
-          return md > 0 && isTypoClose(w, tok, md);
-        });
-        if (ok) hit++;
-      }
-    }
-
-    const score = hit / toks.length;
-    if (score > bestScore) {
-      bestScore = score;
-      best = p;
-    }
-  }
-
-  if (best && bestScore >= 0.5) return best;
-
-  return null;
+  const cued = [...request.matchAll(/(?<!\p{L})(?:con|preferisco)\s+(?:la\s+|il\s+)?(\p{L}{4,})/gu)].map(m => m[1]);
+  return only(pros.filter(x => x.first.length >= 4 && cued.some(word => isTypoClose(word, x.first, 1))));
 }
 
 /**

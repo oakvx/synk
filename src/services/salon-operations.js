@@ -15,17 +15,35 @@ export async function setChatPaused(db, chatId, paused) {
   if (typeof paused !== 'boolean') throw new TypeError('invalid_state');
   await db.query(`INSERT INTO public.chat_handoffs(chat_id,paused,expires_at)
     VALUES($1,$2,now() + interval '24 hours')
-    ON CONFLICT(chat_id) DO UPDATE SET paused=EXCLUDED.paused,
+    ON CONFLICT(chat_id) DO UPDATE SET paused=EXCLUDED.paused,requested_by_client=false,
     expires_at=EXCLUDED.expires_at,updated_at=now()`, [chatId,paused]);
   return {chatId,paused};
 }
+/** La cliente vuole una persona: il bot si ferma e la chat sale in cima alla dashboard. */
+export async function requestHuman(db, chatId) {
+  assertChatId(chatId);
+  await db.query(`INSERT INTO public.chat_handoffs(chat_id,paused,requested_by_client,expires_at)
+    VALUES($1,true,true,now() + interval '24 hours')
+    ON CONFLICT(chat_id) DO UPDATE SET paused=true,requested_by_client=true,
+    expires_at=EXCLUDED.expires_at,updated_at=now()`, [chatId]);
+  return {chatId,paused:true};
+}
+export async function countHumanRequests(db) {
+  const result = await db.query(`SELECT count(*)::integer AS total FROM public.chat_handoffs
+    WHERE paused AND requested_by_client AND expires_at>now()`);
+  return result.rows[0].total;
+}
 export async function listChats(db) {
   const result = await db.query(`SELECT s.chat_id,s.last_active_at,
-    COALESCE(h.paused,false) AND h.expires_at>now() AS paused,
+    COALESCE(h.paused AND h.expires_at>now(),false) AS paused,
+    COALESCE(h.paused AND h.requested_by_client AND h.expires_at>now(),false) AS wants_human,
+    (SELECT c.full_name FROM public.client_contacts k JOIN public.clients c USING(client_id)
+      WHERE k.type='whatsapp_chat' AND k.value=s.chat_id LIMIT 1) AS client_name,
     (SELECT body FROM public.chat_messages m WHERE m.chat_id=s.chat_id ORDER BY message_id DESC LIMIT 1) AS preview
     FROM public.chat_sessions s LEFT JOIN public.chat_handoffs h ON h.chat_id=s.chat_id
-    WHERE s.chat_id ~ '^[0-9]{5,20}@c\.us$' ORDER BY s.last_active_at DESC NULLS LAST LIMIT 100`);
+    WHERE s.chat_id ~ '^[0-9]{5,20}@c\.us$' ORDER BY wants_human DESC, s.last_active_at DESC NULLS LAST LIMIT 100`);
   return result.rows.map(r => ({chatId:r.chat_id, lastActiveAt:r.last_active_at, paused:r.paused,
+    wantsHuman:r.wants_human, clientName:r.client_name || null,
     preview:String(r.preview || '').slice(0,120)}));
 }
 export async function listMessages(db, chatId) {

@@ -93,7 +93,7 @@ function resolveProReply(reply, list) {
 
   // "Sì/ok" quando c'è una sola scelta: interpreta come "scegli l'unico professionista"
   // (evita che l'utente resti bloccato quando l'elenco è: 0) Indietro, 1) Diana)
-  if (/\b(si|sì|ok|okay|va\s*bene|certo|perfetto|yes|yep)\b/i.test(txt)) {
+  if (/\b(si|sì|ok|okay|va\s*bene|certo|perfetto|yes|yep)(?![\wà-ÿ])/i.test(txt)) {
     if (Array.isArray(list) && list.length === 1) return list[0];
   }
 
@@ -269,29 +269,7 @@ function isServiceAvailableForPro(svc, proEmail) {
 }
 
 function getDurForPro(svc, proEmail) {
-  const buffer = Math.max(0, Number(config?.services?.[svc]?.bufferAfterMin) || 0);
-  try {
-    if (typeof getServiceDurationForPro === "function" && proEmail) {
-      const d = getServiceDurationForPro(svc, proEmail);
-      if (Number.isFinite(+d) && +d > 0) return +d;
-    }
-  } catch { }
-
-  try {
-    const item = config?.services?.[svc] || {};
-    const pd = item.professionalDurations || {};
-    const d2 = proEmail && pd[proEmail];
-    if (Number.isFinite(+d2) && +d2 > 0) return +d2 + buffer;
-
-    const d = item.durationMin ?? item.duration;
-    if (Number.isFinite(+d) && +d > 0) return +d + buffer;
-  } catch { }
-
-  try {
-    return (typeof cfgServiceDuration === "function" ? (cfgServiceDuration(svc) || 30) : 30) + buffer;
-  } catch {
-    return 30;
-  }
+  return getServiceDurationForPro(svc, proEmail);
 }
 
 function __svcCleanLabelForGrouping(label) {
@@ -520,8 +498,11 @@ function buildServicesMessageForPro(proEmail) {
   let idx = 0;
 
   for (const g of groups) {
-    if (lines.length) lines.push(""); // separatore visivo tra gruppi
-    lines.push(`*${g.title || "Trattamenti"}*`);
+    // Un solo gruppo non ha bisogno di un titolo
+    if (groups.length > 1) {
+      if (lines.length) lines.push("");
+      lines.push(`*${g.title || "Altri trattamenti"}*`);
+    }
 
     for (const svc of (g.services || [])) {
       idx++;
@@ -536,12 +517,12 @@ function buildServicesMessageForPro(proEmail) {
         (typeof cfgServicePriceText === "function" ? cfgServicePriceText(svc) : "") ||
         (Number.isFinite(+item.price) ? `${item.price}€` : "");
 
-      const dur = getDurForPro(svc, proEmail);
+      const dur = cfgServiceDuration(svc) || 30; // alla cliente non interessa la pausa dopo
       const durTxt =
         (typeof formatDurationMin === "function" ? (formatDurationMin(dur) || `${dur} min`) : `${dur} min`);
 
-      const pricePart = price ? ` (_${price}_, _*${durTxt}*_)` : ` (_*${durTxt}*_)`;
-      lines.push(`${idx}) ${label}${pricePart}`);
+      const known = price && price !== "prezzo su richiesta";
+      lines.push(`${idx}) ${label}, ${known ? `${price}, ` : ""}${durTxt}`);
     }
   }
 
@@ -549,21 +530,20 @@ function buildServicesMessageForPro(proEmail) {
     const emails = serviceProsEmails(svc);
     const names = emails.map(proNameByEmailSafe).filter(Boolean);
     const who = names.length ? names.join(", ") : "—";
-    return `* ${svc} (disponibile con: ${who})`;
+    return `- ${svc} (${who})`;
   });
 
   const proHeader = proEmail ? ` con *${proNameByEmailSafe(proEmail)}*` : "";
 
   let msg =
-    ` Trattamenti disponibili${proHeader}:\n` +
-    (lines.length ? lines.join("\n") : " Nessun trattamento disponibile.");
+    `Che trattamento vuoi prenotare${proHeader}?\n\n` +
+    (lines.length ? lines.join("\n") : "Al momento non ci sono trattamenti prenotabili.");
 
-  if (available.length) msg += `\n(1-${available.length})`;
+  if (available.length > 1) msg += '\n\nRispondi con il numero o con il nome.';
 
   if (unavailableLines.length) {
     msg +=
-      `\n\n Non disponibili${proHeader}:\n${unavailableLines.join("\n")}\n\n` +
-      ` Se vuoi uno dei trattamenti non disponibili: digita "annulla" e prenota di nuovo scegliendo un professionista che lo esegue.`;
+      `\n\nCon altre persone del team:\n${unavailableLines.join("\n")}`;
   }
 
   return {

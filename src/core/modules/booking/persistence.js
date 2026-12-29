@@ -17,6 +17,9 @@ export function createModule(dependencies, shared) {
     isRetryableBookingDbError,
     log,
     now,
+    listBookingsNormPg,
+    patchBookingNormPg,
+    upsertBookingNormPg,
   } = dependencies;
 
 function _asBookingsArray(data) {
@@ -52,51 +55,6 @@ function loadBookings() {
   // Sync: usiamo cache in RAM (riempita da PostgreSQL all’avvio).
   if (!Array.isArray(shared.__bookingsCache)) shared.__bookingsCache = [];
   return shared.__bookingsCache;
-}
-
-async function saveBookings(arr) {
-  if (!Array.isArray(arr)) {
-    log("error", "[bookings] saveBookings expected an array", {
-      type: typeof arr
-    });
-    return false;
-  }
-
-  const clean = arr.filter((x) => x && typeof x === "object");
-
-  // Se il DB non è ok, prova un re-init una volta.
-  if (!shared.__bookingsDBOk) {
-    await __initBookingsCacheFromPg();
-    if (!shared.__bookingsDBOk) {
-      log("error", "[bookings] PostgreSQL non disponibile: impossibile salvare", {
-        error: String(shared.__bookingsDBInitErr?.message || shared.__bookingsDBInitErr || "unknown"),
-      });
-      // Do not queue an unconfirmed booking: the caller may cancel its Google
-      // event, and a delayed retry would create a ghost booking in PostgreSQL.
-      return false;
-    }
-  }
-
-  try {
-    // Un'unica transazione per l'intero batch. In caso di errore non pubblichiamo
-    // nella cache record che non sono stati confermati da PostgreSQL.
-    await bulkUpsertBookingsNormPg(clean);
-    shared.__bookingsCache.length = 0;
-    shared.__bookingsCache.push(...clean);
-    return true;
-  } catch (e) {
-    log('error', '[bookings] Salvataggio fallito', { code: e?.code || 'unknown' });
-    if (!isRetryableBookingDbError(e)) {
-      // Vincoli 23P01 (overlap), 23505 (unique), FK: errore definitivo.
-      // Non avviare retry che potrebbero occupare uno slot gia' assegnato.
-      return false;
-    }
-    shared.__bookingsDBOk = false;
-    shared.__bookingsDBInitErr = e;
-    // Permanent and transient failures both leave the booking unconfirmed.
-    // A user retry must create a new journalled operation, not replay stale data.
-    return false;
-  }
 }
 
 function enqueueBookingsForRetry(records) {
@@ -273,47 +231,20 @@ async function persistBooking(rec) {
       incoming.day
     );
 
-    const mergeAt = async (idx) => {
-      if (idx < 0) return false;
-      const updated = arr.slice();
-      updated[idx] = _bkEnsureTimes({
-        ...arr[idx],
-        ...incoming,
-        createdAt: arr[idx]?.createdAt || incoming.createdAt || nowIso,
-        updatedAt: nowIso,
-      });
-      try {
-        await bulkUpsertBookingsNormPg([updated[idx]]);
-        // Refresh only the affected record; concurrent requests must not replay
-        // the whole stale in-memory appointment list into PostgreSQL.
-        arr[idx] = updated[idx];
-        return true;
-      } catch (error) {
-        log('error', '[persistBooking] Failed to merge', { code: error?.code || 'unknown' });
-        return false;
-      }
-    };
+    // Stesso evento = stessa prenotazione. Senza evento si riconosce un doppione
+    // da numero + orario, ma mai fondendo una prenotazione gia' annullata.
+    const cancelled = b => /cancel|annull/i.test(String(b?.status || ''));
+    const idx = incoming.eventId ?
+      arr.findIndex(b => b?.eventId === incoming.eventId) :
+      arr.findIndex(b => inPhoneKey && inStartISO && !cancelled(b) &&
+        _bkPhoneKey(b?.clientPhone || b?.phone || '') === inPhoneKey &&
+        _bkToISO(b?.startTime || b?.startMs || null) === inStartISO);
 
-    // 1) Dedup: eventId vince
-    if (incoming.eventId) {
-      const idx = arr.findIndex((b) => b && b.eventId === incoming.eventId);
-      if (idx >= 0) return await mergeAt(idx);
-    }
-
-    // 2) Dedup: composite (phone + startTime)
-    if (inPhoneKey && inStartISO) {
-      const idx = arr.findIndex((b) => {
-        const pKey = _bkPhoneKey(b?.clientPhone || b?.phone || "");
-        const sISO = _bkToISO(
-          b?.startTime || b?.startMs || b?.start || b?.datetime || b?.date || b?.day || null
-        );
-        return !!pKey && !!sISO && pKey === inPhoneKey && sISO === inStartISO;
-      });
-      if (idx >= 0) return await mergeAt(idx);
-    }
-
-    await bulkUpsertBookingsNormPg([incoming]);
-    arr.push(incoming);
+    const appointmentId = await upsertBookingNormPg(idx >= 0 ? { ...arr[idx], ...incoming } : incoming);
+    const [saved] = await listBookingsNormPg({ appointmentId });
+    const record = saved || { ...incoming, appointmentId };
+    const at = arr.findIndex(b => b?.appointmentId === appointmentId);
+    if (at >= 0) arr[at] = record; else arr.push(record);
     return true;
   } catch (e) {
     // FIX (silent catch): logga l'eccezione invece di inghiottirla silenziosamente
@@ -324,47 +255,47 @@ async function persistBooking(rec) {
   }
 }
 
-async function updateBookingByEventId(eventId, patch) {
+/** Patch mirata su PostgreSQL, poi riallinea solo quel record nella cache. */
+async function applyBookingPatch(index, patch) {
+  const arr = loadBookings();
+  const current = arr[index];
+  if (!current) return false;
   try {
-    if (!eventId) return false;
-    const arr = loadBookings();
-    const nowIso = new Date().toISOString();
-
-    const index = arr.findIndex(b => b?.eventId === eventId);
-    if (index < 0) return false;
-    const updated = arr.slice();
-    updated[index] = _bkEnsureTimes({ ...arr[index], ...patch, updatedAt: nowIso });
-    return !!(await saveBookings(updated));
-  } catch {
+    const saved = await patchBookingNormPg(
+      { appointmentId: current.appointmentId || null, eventId: current.eventId || null }, patch);
+    if (!saved) return false;
+    // La cache puo' essere stata ricaricata durante la query: ritrova la riga.
+    const at = arr.findIndex(b => b && (b.appointmentId === saved.appointmentId ||
+      (saved.eventId && b.eventId === saved.eventId)));
+    if (at >= 0) arr[at] = { ...arr[at], ...saved };
+    else arr.push(saved);
+    return true;
+  } catch (error) {
+    log('error', '[bookings] Aggiornamento fallito', { code: error?.code || 'unknown' });
     return false;
   }
 }
 
+async function updateBookingByEventId(eventId, patch) {
+  if (!eventId) return false;
+  const index = loadBookings().findIndex(b => b?.eventId === eventId);
+  return index < 0 ? false : applyBookingPatch(index, patch);
+}
+
 async function updateBookingByComposite(match, patch) {
-  try {
-    if (!match) return false;
-    const arr = loadBookings();
-    const nowIso = new Date().toISOString();
-
-    const targetISO = _bkToISO(
-      match.startTime ?? match.startMs ?? match.start ?? match.datetime ?? match.date ?? match.day ?? null
+  if (!match) return false;
+  const targetISO = _bkToISO(
+    match.startTime ?? match.startMs ?? match.start ?? match.datetime ?? match.date ?? match.day ?? null
+  );
+  const phoneKey = _bkPhoneKey(match.clientPhone || match.phone || "");
+  if (!targetISO || !phoneKey) return false;
+  const index = loadBookings().findIndex(b => {
+    const bISO = _bkToISO(
+      b?.startTime ?? b?.startMs ?? b?.start ?? b?.datetime ?? b?.date ?? b?.day ?? null
     );
-    const phoneKey = _bkPhoneKey(match.clientPhone || match.phone || "");
-    if (!targetISO || !phoneKey) return false;
-
-    const index = arr.findIndex(b => {
-      const bISO = _bkToISO(
-        b?.startTime ?? b?.startMs ?? b?.start ?? b?.datetime ?? b?.date ?? b?.day ?? null
-      );
-      return bISO === targetISO && _bkPhoneKey(b?.clientPhone || b?.phone || '') === phoneKey;
-    });
-    if (index < 0) return false;
-    const updated = arr.slice();
-    updated[index] = _bkEnsureTimes({ ...arr[index], ...patch, updatedAt: nowIso });
-    return !!(await saveBookings(updated));
-  } catch {
-    return false;
-  }
+    return bISO === targetISO && _bkPhoneKey(b?.clientPhone || b?.phone || '') === phoneKey;
+  });
+  return index < 0 ? false : applyBookingPatch(index, patch);
 }
 
 function getUpcomingBookingByPhone(phone) {
@@ -380,10 +311,8 @@ function getUpcomingBookingByPhone(phone) {
     const phoneMatch = (a, b) => {
       const A = normPhone(a);
       const B = normPhone(b);
-      if (!A || !B) return false;
-      if (A === B) return true;
-      const min = 7;
-      return A.endsWith(B.slice(-min)) || B.endsWith(A.slice(-min));
+      // Numero intero: le ultime cifre possono coincidere fra clienti diversi.
+      return !!A && A === B;
     };
 
     const rows = loadBookings();
@@ -431,10 +360,8 @@ function getUserActiveBookingsAll(phoneOrChatId) {
 
     const phoneMatch = (x) => {
       const got = _bkPhoneKey(x);
-      if (!want || !got) return false;
-      if (want === got) return true;
-      const min = 7;
-      return want.endsWith(got.slice(-min)) || got.endsWith(want.slice(-min));
+      // Numero intero: altrimenti si potrebbe vedere o disdire l'appuntamento di un'altra persona.
+      return !!want && want === got;
     };
 
     const toTs = (b) => {
@@ -515,12 +442,12 @@ function hasFutureBookingsForPhone(phone) {
       const when = new Date(
         b.start || b.startTime || b.start_date || b.when || 0
       ).getTime();
-      return p.endsWith(phone.replace(/\D+/g, "")) && when && when >= now;
+      return _bkPhoneKey(p) === _bkPhoneKey(phone) && when && when >= now;
     });
   } catch {
     return false;
   }
 }
 
-  return { _asBookingsArray, loadBookings, saveBookings, enqueueBookingsForRetry, __drainPgWriteQueue, _bkDigits, _bkPhoneKey, _bkToISO, _bkEnsureTimes, persistBooking, updateBookingByEventId, updateBookingByComposite, getUpcomingBookingByPhone, getUserActiveBookingsAll, markBookingCancelled, slotOverlapsExistingBookings, hasFutureBookingsForPhone };
+  return { _asBookingsArray, loadBookings, enqueueBookingsForRetry, __drainPgWriteQueue, _bkDigits, _bkPhoneKey, _bkToISO, _bkEnsureTimes, persistBooking, updateBookingByEventId, updateBookingByComposite, getUpcomingBookingByPhone, getUserActiveBookingsAll, markBookingCancelled, slotOverlapsExistingBookings, hasFutureBookingsForPhone };
 }

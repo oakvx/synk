@@ -17,7 +17,8 @@
     "test:php": "node scripts/test-php.mjs",
     "test:db": "node --test tests/integration/database.mjs",
     "test:dashboard": "node --test tests/integration/dashboard.mjs",
-    "test:integration": "npm run test:db && npm run test:dashboard",
+    "test:bot": "node --test tests/integration/conversation.mjs",
+    "test:integration": "npm run test:db && npm run test:bot && npm run test:dashboard",
     "release:package": "npm run check && npm test && node scripts/release/package.mjs",
     "audit:release": "node scripts/release/audit.mjs",
     "doctor": "node scripts/deploy/doctor.mjs"
@@ -30,7 +31,6 @@
     "nodemailer": "10.4.0",
     "pg": "^8.16.0",
     "qrcode": "1.5.4",
-    "rrule": "^2.8.1",
     "whatsapp-web.js": "1.34.7"
   },
   "devDependencies": {

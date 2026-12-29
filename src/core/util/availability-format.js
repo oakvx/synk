@@ -417,25 +417,8 @@ export function buildAvailabilityCompactMessage(day, slots, opts = {}) {
 
   }
 
-  const serviceName = String(opts.serviceName ?? '').trim();
-  const durMin = Number(opts.serviceDurationMin);
-  const durLine = Number.isFinite(durMin) && durMin > 0 ? `Durata indicativa: *${durMin} min*` : '';
-
-  const headerExplain = [
-    `Orari disponibili${serviceName ? ` per ${serviceName}` : ''}.`,
-    durLine
-  ].filter(Boolean).join('\n');
-
-  return [
-    `${dayLabel}`,
-    headerExplain,
-    '',
-    ...groupLines,
-    '',
-    `Rispondi scrivendo l’orario che preferisci (es. 10:30).`,
-    `Per cambiare giorno: scrivi "domani" oppure "venerdì".`,
-    `Per annullare: scrivi "annulla".`
-  ].join('\n');
+  return [`${dayLabel}, orari liberi:`, '', ...groupLines, '',
+    'Scrivimi l’orario che preferisci, oppure un altro giorno.'].join('\n');
 }
 
 function atNoonLocal(dateLike) {

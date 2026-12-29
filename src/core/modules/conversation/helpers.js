@@ -102,7 +102,7 @@ function wantsAffectionReply(t) {
 
 function greetCTA() {
   const exampleSvc = cfgServices()[0] || "manicure";
-  return `Ciao tesoro!  Puoi prenotare un trattamento o farmi domande sui nostri servizi.\nPer prenotare, ad esempio: scrivi "${exampleSvc} domani alle 10:30".`;
+  return `Ciao! Puoi prenotare un trattamento o farmi domande sui nostri servizi.\nPer prenotare, ad esempio: scrivi "${exampleSvc} domani alle 10:30".`;
 }
 
 function phoneFromChatId(chatId) {
@@ -124,7 +124,7 @@ function extractCustomerName(input, returnFallback = false) {
   // Rimuovi saluti comuni (case insensitive, più completo)
   s = s.replace(/^(ciao|buongiorno|buonasera|buona\s+sera|buon\s+giorno|hey|ehi|salve|salut|ciao\s+a\s+tutti)[,!\s]+/i, '');
   // PATCH: Rimuovi "per una mia amica/amico/collega/mamma/papà" ecc.
-  s = s.replace(/\b(?:per|a\s+nome\s+di)\s+(?:un(?:a)?\s+)?(?:mi(?:a|o)?\s+)?(?:amica?|collega|sorella|fratello|mamma|papà|fidanzat[ao]|partner|moglie|marito|ragazza|ragazzo)\b/gi, '');
+  s = s.replace(/\b(?:per|a\s+nome\s+di)\s+(?:un(?:a)?\s+)?(?:mi(?:a|o)?\s+)?(?:amica?|collega|sorella|fratello|mamma|papà|fidanzat[ao]|partner|moglie|marito|ragazza|ragazzo)(?![\wà-ÿ])/gi, '');
 
   // Rimuovi frasi introduttive per il nome (più pattern) - con word boundary
   s = s.replace(
@@ -209,11 +209,11 @@ function looksLikeInfoQuestion(s) {
 
   // Domande informative (non contiene 'posto/disponibilità' per non rubare i casi slot)
   const infoPat =
-    /\b(?:cos[’'` ]?e|cos[’'` ]?è|che\s+cosa|che\s+cos[’'` ]?e|come\s+funzion\w*|info(?:\s+su)?|informazioni?|spieg\w*|dettagl\w*|prezz\w*|costo\w*|tariff\w*|quanto\s+(?:dura|costa)|durata|cosa\s+serve|in\s+cosa\s+consist\w*|controindic\w*|effetti|benefici)\b/u;
+    /\b(?:cos[’'` ]?e|cos[’'` ]?è|che\s+cosa|che\s+cos[’'` ]?e|come\s+funzion\w*|info(?:\s+su)?|informazioni?|spieg\w*|dettagl\w*|prezz\w*|costo\w*|tariff\w*|quanto\s+(?:dura|costa)|durata|cosa\s+serve|in\s+cosa\s+consist\w*|controindic\w*|effetti|benefici)(?![\wà-ÿ])/u;
 
   const isQuestionish =
     /[?？]\s*$/.test(q) ||
-    /\b(?:perch[eé]|come|cosa|che|quale|quando)\b/.test(q);
+    /\b(?:perch[eé]|come|cosa|che|quale|quando)(?![\wà-ÿ])/.test(q);
 
   return infoPat.test(q) && isQuestionish;
 }
@@ -260,16 +260,5 @@ function normalizeRecipientId(b) {
   return digits ? `${digits}@c.us` : raw;
 }
 
-function floorToHalfHour(d) {
-  const x = new Date(d);
-  x.setSeconds(0, 0);
-  x.setMinutes(x.getMinutes() < 30 ? 0 : 30);
-  return x;
-}
-
-function slotKey(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-  return { scheduleReenter, formatDateWithWeekdayIT, extractAllergensFromText, parseAllergyInfo, wantsAffectionReply, greetCTA, phoneFromChatId, extractCustomerName, buildQAPromptWithMemory, _digitsPhone, looksLikeInfoQuestion, proShort, askInfoWhichService, parseExplicitMention, normalizeRecipientId, floorToHalfHour, slotKey };
+  return { scheduleReenter, formatDateWithWeekdayIT, extractAllergensFromText, parseAllergyInfo, wantsAffectionReply, greetCTA, phoneFromChatId, extractCustomerName, buildQAPromptWithMemory, _digitsPhone, looksLikeInfoQuestion, proShort, askInfoWhichService, parseExplicitMention, normalizeRecipientId };
 }

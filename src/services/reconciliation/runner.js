@@ -12,12 +12,19 @@ export async function createReadOnlyCalendarApi(env = process.env) {
     subject:env.GCAL_IMPERSONATE||env.GOOGLE_IMPERSONATE||undefined});
   return google.calendar({version:'v3',auth});
 }
+/** Senza elenco esplicito: il calendario del salone e quello di ogni operatrice attiva. */
+export async function calendarsToSync(pool, env = process.env) {
+  const explicit = String(env.CALENDAR_SYNC_CALENDARS || '').split(',').map(id => id.trim()).filter(Boolean);
+  if (explicit.length) return explicit;
+  const team = await pool.query(`SELECT pe.email FROM public.professional_emails pe
+    JOIN public.professionals p USING(professional_id) WHERE p.is_active ORDER BY pe.email`);
+  return [...new Set([env.CALENDAR_ID, ...team.rows.map(row => row.email)].map(id => String(id || '').trim()).filter(Boolean))];
+}
 export async function runCalendarSync(pool,{ env=process.env,logger=()=>{} }={}) {
   if (env.CALENDAR_INBOUND_SYNC !== '1') return {status:'disabled'};
-  const calendarIds = String(env.CALENDAR_SYNC_CALENDARS || env.CALENDAR_ID || '')
-    .split(',').map(id => id.trim()).filter(Boolean);
+  const calendarIds = await calendarsToSync(pool, env);
   if (!calendarIds.length || calendarIds.includes('primary') ||
-      new Set(calendarIds).size !== calendarIds.length || calendarIds.length > 20) {
+      new Set(calendarIds).size !== calendarIds.length || calendarIds.length > 60) {
     throw new Error('Configure unique explicit CALENDAR_SYNC_CALENDARS IDs');
   }
   const api = await createReadOnlyCalendarApi(env);

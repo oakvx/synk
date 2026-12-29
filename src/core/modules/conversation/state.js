@@ -5,7 +5,7 @@
  * migration to explicit services is complete.
  */
 export function createModule(dependencies, shared) {
-  const { BOOKING_LOCK_MS, __pgQuery, fmtDateWithWeekdayIT, formatDateWithWeekdayIT, log, pending, renderSlotsList, reply } = dependencies;
+  const { BOOKING_LOCK_MS, __pgQuery, buildAvailabilityCompactMessage, fmtDateWithWeekdayIT, formatDateWithWeekdayIT, log, pending, reply } = dependencies;
 
 function now() {
   return Date.now();
@@ -346,14 +346,19 @@ async function promptResumeStep(client, chatId, state) {
     const col = state?.collected || {};
 
     if (step === "choose_service") {
-      await reply(client, chatId, "Ok  Che trattamento vuoi prenotare?");
+      await reply(client, chatId, "Va bene. Che trattamento vuoi prenotare?");
       return;
     }
 
     if (step === "collect_name") {
-      await reply(client, chatId, 'Perfetto. Scrivi *nome e cognome* (es. "Maria Rossi").', {
+      await reply(client, chatId, 'Mi scrivi *nome e cognome* per la prenotazione?', {
         noFooter: true
       });
+      return;
+    }
+
+    if (step === "confirm_final") {
+      await reply(client, chatId, "Tornando alla prenotazione: confermi? Rispondi *sì*, oppure scrivi cosa cambiare.", { noFooter: true });
       return;
     }
 
@@ -364,18 +369,10 @@ async function promptResumeStep(client, chatId, state) {
 
     if (step === "pick_time") {
       if (col.when && Array.isArray(col.options) && col.options.length) {
-        const dayStr =
-          typeof formatDateWithWeekdayIT === "function" ?
-            formatDateWithWeekdayIT(col.when) :
-            (typeof fmtDateWithWeekdayIT === "function" ? fmtDateWithWeekdayIT(col.when) : String(col.when));
-        const list = typeof renderSlotsList === "function" ? renderSlotsList(col.options) : "";
-        const base = list ?
-          `Disponibilità per *${dayStr}*:\n${list}` :
-          `Perfetto. Per *${dayStr}* che ora preferisci? (es. 14:30)`;
-        await reply(client, chatId, `${base}\n\nScrivi l’orario desiderato (es. "14:30").`);
+        await reply(client, chatId, buildAvailabilityCompactMessage(new Date(col.when), col.options, {}), { noFooter: true });
         return;
       }
-      await reply(client, chatId, `Ok  Per che giorno? (es. "domani", "23 ottobre")`);
+      await reply(client, chatId, `Va bene. Per che giorno? (es. "domani", "23 ottobre")`);
       return;
     }
 
@@ -386,7 +383,7 @@ async function promptResumeStep(client, chatId, state) {
         await reply(client, chatId, `Chi preferisci? Puoi rispondere con il *numero* o il *nome*:\n${list}`);
         return;
       }
-      await reply(client, chatId, "Ok  Dimmi il nome del professionista che preferisci.");
+      await reply(client, chatId, "Va bene. Dimmi il nome del professionista che preferisci.");
       return;
     }
   } catch (e) {

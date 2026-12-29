@@ -1,32 +1,33 @@
-import { fmtDateLongIT } from './availability-format.js';
+import { fmtWeekdayDateLongIT } from './availability-format.js';
+
+const firstName = booking => String(booking?.customerName || '').trim().split(/\s+/)[0] || '';
+const hello = booking => `Ciao${firstName(booking) ? ` ${firstName(booking)}` : ''}`;
+const service = booking => booking?.serviceLabel || booking?.service || booking?.serviceName || 'appuntamento';
+const withWhom = booking => (booking?.professionalName ? ` con ${booking.professionalName}` : '');
+
+/** "oggi alle 15:00", "domani alle 9:30", altrimenti "giovedi 7 gennaio alle 10:00". */
+export function describeWhen(startTime, now = new Date()) {
+  const date = new Date(startTime);
+  if (Number.isNaN(date.getTime())) return '';
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(date) - midnight(now)) / 86_400_000);
+  const day = days === 0 ? 'oggi' : days === 1 ? 'domani' : fmtWeekdayDateLongIT(date, { capitalizeWeekday: false });
+  return `${day} alle ${time}`;
+}
+
+/** Promemoria del giorno prima e promemoria breve: stesso tono, stessa via d'uscita. */
+export function buildReminderMessage(booking, now = new Date()) {
+  return `${hello(booking)}, ti aspettiamo *${describeWhen(booking?.startTime, now)}* per ${service(booking)}${withWhom(booking)}.\n\n` +
+    'Se devi spostare o disdire scrivimi qui.';
+}
+export const buildConfirmMessage = buildReminderMessage;
 
 /** Create the follow-up message asking for a customer review. */
 export function buildReviewMessage(booking) {
-  const name = booking?.customerName ? ` ${booking.customerName}` : "";
-  const svc = booking?.service || booking?.serviceName || "il trattamento";
-  const pro = booking?.professionalName ? ` con ${booking.professionalName}` : "";
   // Il link e' specifico del salone; nessun indirizzo esterno incorporato nel codice.
   const rawLink = String(process.env.REVIEW_URL || '').trim();
   const link = /^https:\/\/[^\s]+$/i.test(rawLink) ? rawLink : '';
-  const linkLine = link ? `\nLasciaci una recensione qui: ${link}` : "";
-  return `Ciao${name}! Com'è andata la ${svc}${pro}? Il tuo feedback ci aiuta a migliorare.${linkLine}`;
-}
-
-/** Create the reminder sent shortly before an appointment. */
-export function buildConfirmMessage(booking) {
-  const name = booking?.customerName ? ` ${booking.customerName}` : "";
-  const svc = booking?.service || "il trattamento";
-  const pro = booking?.professionalName ? ` con ${booking.professionalName}` : "";
-  const dt = booking?.startTime ? new Date(booking.startTime) : null;
-
-  // Formato leggibile, senza anno: "2 gennaio".
-  const dd = dt ? fmtDateLongIT(dt, {
-    includeYear: false
-  }) : "";
-
-  const tt = dt ?
-    `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}` :
-    "";
-
-  return `Ciao${name}! Promemoria: ${svc}${pro} il ${dd} alle ${tt}. Non vediamo l'ora di vederti!\n\nNota: per modificare la prenotazione devi rifarla da capo.`;
+  return `${hello(booking)}, com'è andata${withWhom(booking)}? Se hai un minuto raccontacelo qui.` +
+    (link ? `\n\nOppure lascia una recensione: ${link}` : '');
 }

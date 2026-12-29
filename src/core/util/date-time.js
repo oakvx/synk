@@ -460,30 +460,45 @@ function parseTimeRangeFallback(s = "") {
   return clamp(hh, mm);
 }
 
+const HOUR_KEYWORD = '(?:alle|all|ore|h|dalle|verso le|per le|x le|dopo le|intorno alle|circa alle|facciamo(?: le| alle)?|vanno bene le|va bene le)';
+const MINUTES_IN_WORDS = { mezza: 30, mezzo: 30, 'un quarto': 15, 'tre quarti': 45 };
+
+/**
+ * Orario italiano dentro una frase: "alle 9 e mezza", "verso le 4", "ore 9 e 30", "alle 8 di sera".
+ * Da 1 a 7 senza "di mattina" si intende il pomeriggio: nessun salone apre alle 4 di notte.
+ */
 function parseTimeSmart(s = "") {
-  const raw = String(s ?? "");
-
-  // Preferisci orari introdotti da keyword ("alle", "ore", "h") per evitare
-  // falsi positivi tipo: "il 13 alle 17" -> non prendere 13:00 (giorno), ma 17:00 (orario).
-  try {
-    const cleaned = raw.replace(/[\u200B-\u200D\uFEFF]/g, " ");
-    const kwRe = /\b(?:alle?|ore|h|dalle)\b/gi;
-
-    const hits = [];
-    let m;
-    while ((m = kwRe.exec(cleaned)) !== null) hits.push(m.index);
-
-    // Prova dalla keyword PIÙ a destra (tipicamente l'orario è lì vicino)
-    for (let i = hits.length - 1; i >= 0; i--) {
-      const sub = cleaned.slice(hits[i]);
-      const t = parseHHMM(sub) || parseNaturalTime(sub) || parseTimeRangeFallback(sub);
-      if (t) return t;
-    }
-  } catch {
-    // no-op
-  }
-
-  return parseHHMM(raw) || parseNaturalTime(raw) || parseTimeRangeFallback(raw);
+  const raw = String(s ?? "").replace(/[\u200B-\u200D\uFEFF]/g, " ");
+  const text = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’]/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const morning = /\b(?:mattin[ao]|stamattina)\b/.test(text);
+  const later = /\b(?:pomeriggio|sera|stasera)\b/.test(text);
+  const build = (hour, minute = 0) => {
+    if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)) return null;
+    if (hour >= 1 && hour < 12 && !morning && (later || hour <= 7)) hour += 12;
+    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  };
+  const tail = "(?:\\s*[:.,h]\\s*([0-5]\\d)\\b|\\s+e\\s+(mezz[ao]|un quarto|tre quarti|[0-5]\\d)\\b|\\s+meno\\s+(un quarto|[0-5]?\\d)\\b)?";
+  const read = match => {
+    let hour = Number(match[1]), minute = 0;
+    if (match[2]) minute = Number(match[2]);
+    else if (match[3]) minute = MINUTES_IN_WORDS[match[3]] ?? Number(match[3]);
+    else if (match[4]) { hour -= 1; minute = 60 - (match[4] === "un quarto" ? 15 : Number(match[4])); }
+    return build(hour, minute);
+  };
+  if (/^\d{1,2}\.(?:0[1-9]|1[0-2])$/.test(text)) return null; // 13.01 e' una data
+  // "alle 930", "alle 1530"
+  let match = text.match(new RegExp(`\\b${HOUR_KEYWORD}\\s*(\\d{1,2})([0-5]\\d)\\b(?!\\s*[/.-]\\s*\\d)`));
+  if (match) return build(Number(match[1]), Number(match[2]));
+  match = text.match(new RegExp(`\\b${HOUR_KEYWORD}\\s*(\\d{1,2})(?!\\d)${tail}`)) ||
+    text.match(new RegExp(`(?:^|[ ,])le\\s+(\\d{1,2})(?!\\d)${tail}(?=\\s*(?:$|[?!.,]|di |del |circa|va |vanno |se |per |ok))`)) ||
+    text.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)\b/) ||
+    text.match(/\b([01]?\d|2[0-3])\.(00|1[3-9]|[2-5]\d)\b(?![./-]\d)/) ||
+    text.match(new RegExp(`^(\\d{1,2})${tail.slice(0, -1)}\\s*(?:di (?:sera|mattina)|del pomeriggio)?[?!.]*$`));
+  if (match) return read(match);
+  if ((match = text.match(/\bmezzogiorno(?:\s+e\s+(mezz[ao]|un quarto))?\b/))) return build(12, match[1] ? MINUTES_IN_WORDS[match[1]] : 0);
+  if ((match = text.match(/\ball una(?:\s+e\s+(mezz[ao]|un quarto|tre quarti))?\b/))) return build(13, match[1] ? MINUTES_IN_WORDS[match[1]] : 0);
+  return /^\d{1,2}$/.test(text) ? build(Number(text)) : null;
 }
 
 function parseHHMM(s) {

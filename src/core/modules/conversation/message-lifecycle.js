@@ -91,7 +91,7 @@ export function createModule(dependencies) {
       await reply(
         client,
         chatId,
-        "Ho messo da parte la richiesta precedente perché è passato un po’ di tempo  Vuoi *prenotare* o *modificare*?", {
+        "Ho messo da parte la richiesta precedente perché è passato un po’ di tempo. Vuoi *prenotare* o *modificare*?", {
         noFooter: true
       }
       );

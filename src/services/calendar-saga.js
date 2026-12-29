@@ -10,10 +10,10 @@ export function newCalendarEventId() {
   return `a${randomBytes(24).toString('hex')}`;
 }
 
-export async function beginCalendarSaga(db, eventId = newCalendarEventId()) {
+export async function beginCalendarSaga(db, eventId = newCalendarEventId(), calendarId = null) {
   if (!db || !/^[a-v0-9]{5,1024}$/.test(eventId)) throw new Error('Invalid saga database or event identifier');
-  await db.query(`INSERT INTO public.calendar_booking_sagas(event_id, status)
-    VALUES ($1, 'pending') ON CONFLICT (event_id) DO NOTHING`, [eventId]);
+  await db.query(`INSERT INTO public.calendar_booking_sagas(event_id, status, calendar_id)
+    VALUES ($1, 'pending', $2) ON CONFLICT (event_id) DO NOTHING`, [eventId, calendarId]);
   return eventId;
 }
 
@@ -33,7 +33,7 @@ export async function claimPendingSagas(db, limit = 10) {
       WHERE status='pending' AND created_at < now()-interval '15 minutes'
         AND next_attempt_at <= now() AND (locked_until IS NULL OR locked_until < now())
       ORDER BY created_at ASC LIMIT $1 FOR UPDATE SKIP LOCKED
-    ) RETURNING s.event_id, s.attempts`, [n]);
+    ) RETURNING s.event_id, s.attempts, s.calendar_id`, [n]);
   return result.rows;
 }
 
@@ -52,7 +52,7 @@ export async function reconcileCalendarSagas({ db, cancelEvent, limit = 10, logg
       }
       try {
         // Google Calendar deletion is idempotent when 404 means already gone.
-        await cancelEvent(saga.event_id);
+        await (saga.calendar_id ? cancelEvent(saga.event_id, saga.calendar_id) : cancelEvent(saga.event_id));
       } catch (error) {
         if (Number(error?.code || error?.response?.status) !== 404 && error?.code !== 'EVENT_NOT_FOUND') throw error;
       }

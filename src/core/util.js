@@ -7,6 +7,7 @@ import { createModule as createDomain5 } from './modules/catalog/services.js';
 import { createModule as createDomain6 } from './modules/conversation/privacy.js';
 import { createModule as createDomain7 } from './modules/conversation/transport.js';
 import { createModule as createDomain8 } from './modules/conversation/state.js';
+import { createModule as createNextStep } from './modules/conversation/next-step.js';
 import { createModule as createDomain9 } from './modules/booking/availability.js';
 import { createModule as createDomain10 } from './modules/booking/calendar.js';
 import { createModule as createDomain11 } from './modules/booking/edit.js';
@@ -25,20 +26,20 @@ import path from "path";
 import { createPgPool } from '../storage/postgres.js';
 import { isRetryableBookingDbError } from '../storage/pg-errors.js';
 import {
-  getFreeSlotsForDay as _getFreeSlotsForDay,
   createCalendarEvent as _createCalendarEvent,
 } from "../services/gcal.js";
 import * as GCAL from "../services/gcal.js";
 import {
   initBookingsNormDbPg,
   listBookingsNormPg,
-  bulkUpsertBookingsNormPg
+  bulkUpsertBookingsNormPg,
+  patchBookingNormPg,
+  upsertBookingNormPg
 } from "../storage/bookings-norm-pg.js";
 import { log } from "./util/logger.js";
 import { MESSAGES } from "./util/conversation-messages.js";
 import { isReactionOnly } from "./util/feedback-reactions.js";
 import { buildReviewMessage, buildConfirmMessage } from "./util/appointment-messages.js";
-import { dueForReview, dueForConfirmation } from './util/reminder-windows.js';
 
 export { buildReviewMessage, buildConfirmMessage };
 import {
@@ -927,9 +928,6 @@ const HOLD_MINUTES = Number(process.env.SOFT_HOLD_MIN || 5);
 
 const config = await (typeof GCAL.getRuntimeConfig === "function" ? GCAL.getRuntimeConfig() : (GCAL.config || {}));
 
-//  Numero salone (override con env SALON_PHONE)
-const SALON_PHONE = String(process.env.SALON_PHONE || config?.salonPhone || config?.phone || "numero non configurato");
-
 // Verifica file critici
 if (!config || typeof config !== "object" || !config.services) {
   log("error", "ATTENZIONE: configurazione non caricata (services mancanti). Controlla Postgres.", {});
@@ -1007,9 +1005,20 @@ try {
   warmModels?.().catch?.(() => { });
 } catch { }
 
-const CANCEL_POLICY_HOURS = 3;
 
 // === NEW: re-entry scheduler to avoid lock recursion ===
+function continueBooking(...args) {
+  return __modules["conversation/next-step"].continueBooking(...args);
+}
+
+function bookingRecap(...args) {
+  return __modules["conversation/next-step"].bookingRecap(...args);
+}
+
+function releaseAutomaticPro(...args) {
+  return __modules["conversation/next-step"].releaseAutomaticPro(...args);
+}
+
 function scheduleReenter(...args) {
   return __modules["conversation/helpers"].scheduleReenter(...args);
 }
@@ -1070,10 +1079,6 @@ function loadBookings(...args) {
 
 // Tutte le scritture sulle prenotazioni transitano dal medesimo upsert
 // transazionale in storage/bookings-norm-pg.js. Nessun percorso alternativo.
-async function saveBookings(...args) {
-  return __modules["booking/persistence"].saveBookings(...args);
-}
-
 // Retry solo per problemi di connessione / transazioni transienti.
 // La coda in memoria e' limitata; per garanzie di durabilita' serve un outbox.
 const __pgWriteQueue = [];
@@ -1250,13 +1255,7 @@ function chatIdToE164(...args) {
   return __modules["conversation/privacy"].chatIdToE164(...args);
 }
 
-function privacyNoticeTextIT(...args) {
-  return __modules["conversation/privacy"].privacyNoticeTextIT(...args);
-}
 
-function privacyNoticeTextEN(...args) {
-  return __modules["conversation/privacy"].privacyNoticeTextEN(...args);
-}
 
 function getPrivacyText(...args) {
   return __modules["conversation/privacy"].getPrivacyText(...args);
@@ -1485,10 +1484,6 @@ function isBookingFlowActive(...args) {
 
 // "domenica 28 dicembre 2025"
 // Ritorna true se il professionista è OFF per tutta la giornata (da config.unavailability)
-function isProfessionalOffFullDay(...args) {
-  return __modules["booking/availability"].isProfessionalOffFullDay(...args);
-}
-
 /**
  * Formatta una durata in minuti.
  * - < 60  -> "45 min"
@@ -1614,7 +1609,7 @@ const __REVIEW_MENU_INTENTS = [{
 },
 {
   action: "continue",
-  re: /\b(continua|procedi|avanti|ok|okay|va\s*bene|conferma|confermo|confermato|perfetto|si|sì|yes)\b/i
+  re: /\b(continua|procedi|avanti|ok|okay|va\s*bene|conferma|confermo|confermato|perfetto|si|sì|yes)(?![\wà-ÿ])/i
 },
 {
   action: "edit_service",
@@ -1634,14 +1629,6 @@ const __REVIEW_MENU_INTENTS = [{
 },
 ];
 
-function resolveReviewMenuIntent(...args) {
-  return __modules["booking/notifications"].resolveReviewMenuIntent(...args);
-}
-
-// ---------------- REVIEW INTAKE: entity extractor (slot filling) ----------------
-function extractReviewEntities(...args) {
-  return __modules["booking/notifications"].extractReviewEntities(...args);
-}
 
 function cfgAllergensForService(...args) {
   return __modules["catalog/services"].cfgAllergensForService(...args);
@@ -1666,26 +1653,14 @@ function looksLikeBooking(...args) {
 }
 
 // ============== Orari: calcolo slot con pro per slot ==============
-function intervalsFromSpec(...args) {
-  return __modules["booking/availability"].intervalsFromSpec(...args);
-}
-
 function getBusyIntervalsForDay(...args) {
   return __modules["booking/availability"].getBusyIntervalsForDay(...args);
 }
 
-// === NEW === Slot SOLO per un professionista (rispetta orari, pause, indisponibilità e booking del pro)
-export async function fetchSlotsForProfessional(...args) {
-  return __modules["booking/availability"].fetchSlotsForProfessional(...args);
-}
-
-async function fetchSlots(...args) {
+export async function fetchSlots(...args) {
   return __modules["booking/availability"].fetchSlots(...args);
 }
 
-export async function fetchSlotsWithPros(...args) {
-  return __modules["booking/availability"].fetchSlotsWithPros(...args);
-}
 // ============== Allergie ==============
 function extractAllergensFromText(...args) {
   return __modules["conversation/helpers"].extractAllergensFromText(...args);
@@ -1757,6 +1732,10 @@ async function makeEvent(...args) {
 }
 
 // === definizione di updateEventSafe (nuova) ===
+async function isSlotFreeOnCalendar(...args) {
+  return __modules["booking/calendar"].isSlotFreeOnCalendar(...args);
+}
+
 async function updateEventSafe(...args) {
   return __modules["booking/calendar"].updateEventSafe(...args);
 }
@@ -1811,10 +1790,6 @@ function _toISO(...args) {
 
 // Slot disponibili per (servizio, giorno, durata, professionista)
 // Ritorna array di stringhe 'HH:MM' ordinate
-async function _editFetchTimes(...args) {
-  return __modules["booking/edit"]._editFetchTimes(...args);
-}
-
 // Aggiorna "Nome: ..." nelle note dell'evento (sostituisce o aggiunge la riga)
 function _editComputeNewNotes(...args) {
   return __modules["booking/edit"]._editComputeNewNotes(...args);
@@ -2016,25 +1991,10 @@ const COURTESY_RESPONSES = [
   "A presto! "
 ];
 
-function buildReviewIntakePrompt(...args) {
-  return __modules["booking/notifications"].buildReviewIntakePrompt(...args);
-}
 
 // ======================= Day/month confirm (evita errori tipo "giovedì 18" senza mese) =======================
 function __cap(...args) {
   return __modules["booking/notifications"].__cap(...args);
-}
-
-function __weekdayIdxFromIT(...args) {
-  return __modules["conversation/intent"].__weekdayIdxFromIT(...args);
-}
-
-function __findNextValidMonthDay(...args) {
-  return __modules["conversation/intent"].__findNextValidMonthDay(...args);
-}
-
-function __nextWeekdayDate(...args) {
-  return __modules["conversation/intent"].__nextWeekdayDate(...args);
 }
 
 function __buildDayMonthConfirmFromText(...args) {
@@ -2142,136 +2102,13 @@ const REFILL_PAT =
 export function resolveServiceIntent(...args) {
   return __modules["catalog/services"].resolveServiceIntent(...args);
 }
-let __lastReminderSlotKey = ""; // evita doppio invio nello stesso slot (runtime)
 
 function normalizeRecipientId(...args) {
   return __modules["conversation/helpers"].normalizeRecipientId(...args);
 }
 
-function floorToHalfHour(...args) {
-  return __modules["conversation/helpers"].floorToHalfHour(...args);
-}
-
-function slotKey(...args) {
-  return __modules["conversation/helpers"].slotKey(...args);
-}
-
-// Tick “a slot”: se ora è 09:30 -> target = domani 09:30..10:00
-export async function remind24hTick(sendFn, opts = {}) {
-  const {
-    batchLimit = 120, graceMinutes = 10
-  } = opts;
-  if (typeof sendFn !== "function") throw new Error("remind24hTick: sendFn mancante");
-
-  const now = new Date();
-  const slot = floorToHalfHour(now);
-
-  // Se il processo parte “in ritardo” (es. sono le 09:25 e slot=09:00), non inviare quello vecchio
-  const lateMs = now.getTime() - slot.getTime();
-  if (lateMs < 0 || lateMs > graceMinutes * 60_000) return 0;
-
-  const sk = slotKey(slot);
-  if (sk === __lastReminderSlotKey) return 0;
-  __lastReminderSlotKey = sk;
-
-  // domani stessa ora/minuti dello slot
-  const targetStart = new Date(slot);
-  targetStart.setDate(targetStart.getDate() + 1);
-
-  // finestra: 30 minuti (09:30..10:00)
-  const targetEnd = new Date(targetStart);
-  targetEnd.setMinutes(targetEnd.getMinutes() + 30);
-
-  const arr = (typeof loadBookings === "function" ? loadBookings() : null) || [];
-  if (!Array.isArray(arr)) return 0;
-
-  const fromMs = targetStart.getTime();
-  const toMs = targetEnd.getTime();
-
-  let sent = 0;
-
-  for (const b of arr) {
-    if (sent >= batchLimit) break;
-    if (!b || b.status === "cancelled") continue;
-
-    // idempotenza anche dopo riavvio: se già inviato per questo slot, skippa
-    if (b.reminder24hSent || b.reminder24hSlotKey === sk) continue;
-
-    const startMs = Date.parse(b.startTime);
-    if (!Number.isFinite(startMs)) continue;
-
-    // qui la tua richiesta: tutti gli appuntamenti tra targetStart e targetEnd
-    if (startMs < fromMs || startMs >= toMs) continue;
-
-    const toId = normalizeRecipientId(b);
-    if (!toId) continue;
-
-    const svcKey = b.service || b.serviceName || null;
-    const svc = svcKey || "il trattamento";
-
-    const pro =
-      b.professionalName ||
-      (typeof proNameByEmail === "function" ? proNameByEmail(b.professionalEmail) : null) ||
-      "il professionista";
-
-    // Durata (minuti): booking -> config (anche pro-specific) -> fallback
-    let durMin = Number(b.durationMin ?? b.duration ?? b.minutes ?? 0);
-    if (!Number.isFinite(durMin) || durMin <= 0) {
-      try {
-        const item = (svcKey && (config?.services?.[svcKey] || config?.services?.[svc])) || {};
-        const pd = item?.professionalDurations || {};
-        const d2 = b.professionalEmail && pd[b.professionalEmail];
-        durMin = Number(d2 || item?.duration || 0);
-      } catch { }
-
-      if (!Number.isFinite(durMin) || durMin <= 0) {
-        try {
-          if (typeof cfgServiceDuration === "function" && svcKey) durMin = Number(cfgServiceDuration(svcKey) || 30);
-        } catch { }
-      }
-    }
-    durMin = Math.max(1, Math.round(Number(durMin) || 30));
-
-    const dt = new Date(startMs);
-    const timeStr = `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
-    const dayStr =
-      (typeof formatDateWithWeekdayIT === "function" ?
-        formatDateWithWeekdayIT(dt) :
-        dt.toLocaleDateString("it-IT", {
-          weekday: "long",
-          day: "2-digit",
-          month: "long",
-          year: "numeric"
-        })
-      );
-
-    const msg =
-      `Ciao! Ti ricordiamo che domani hai *${svc}* (${durMin} min) alle *${timeStr}* (${dayStr}) con *${pro}*.\n\n` +
-      `Se vuoi modificare qualche dettaglio, scrivi *modifica*.\nNon vediamo l'ora di accoglierti `;
-
-    try {
-      await sendFn(toId, msg);
-
-      if (b.eventId) {
-        await updateBookingByEventId(b.eventId, {
-          reminder24hSent: true,
-          reminder24hSentAt: new Date().toISOString(),
-          reminder24hSlotKey: sk,
-        });
-      } else {
-        b.reminder24hSent = true;
-        b.reminder24hSentAt = new Date().toISOString();
-        b.reminder24hSlotKey = sk;
-      }
-
-      sent++;
-    } catch (e) {
-      log("warn", "[remind24hTick] invio fallito:", e?.message || e);
-    }
-  }
-
-  log("info", `[remind24hTick] slot=${sk} target=[${slotKey(targetStart)}..${slotKey(targetEnd)}] sent=${sent}`);
-  return sent;
+export async function remind24hTick(...args) {
+  return __modules["booking/notifications"].remind24hTick(...args);
 }
 
 // --- CONFIG ---
@@ -2446,6 +2283,7 @@ export function startReviewFollowupsLoop(...args) {
 export {
   // gcal wrappers
   cancelEventSafe,
+  isSlotFreeOnCalendar,
   updateEventSafe,
 
   // create event wrapper
@@ -2493,6 +2331,9 @@ function fuzzyServiceSafe(value) {
 // lives in independently scoped domain modules. Initialize only after runtime
 // configuration and initial persistence caches have completed startup.
 const __moduleDeps = {
+  continueBooking,
+  bookingRecap,
+  releaseAutomaticPro,
   nearestTimes,
   AVAIL_PAGE_SIZE,
   cfgClosedDay,
@@ -2515,7 +2356,6 @@ const __moduleDeps = {
   MESSAGES,
   PRIVACY_NOTICE_VERSION,
   REFILL_PAT,
-  SALON_PHONE,
   __FOOTER_COOLDOWN,
   __MAX_RETRY_ITEMS,
   __REVIEW_MENU_INTENTS,
@@ -2569,12 +2409,12 @@ const __moduleDeps = {
   askQA,
   atNoon,
   buildAvailabilityCompactMessage,
-  buildConfirmMessage,
   buildQAPromptWithMemory,
-  buildReviewIntakePrompt,
-  buildReviewMessage,
   buildServicesMessageForPro,
   bulkUpsertBookingsNormPg,
+  listBookingsNormPg,
+  patchBookingNormPg,
+  upsertBookingNormPg,
   cancelEventSafe,
   cfgServiceDuration,
   cfgServiceItem,
@@ -2589,14 +2429,11 @@ const __moduleDeps = {
   config,
   daysInMonth,
   dlDist,
-  dueForConfirmation,
-  dueForReview,
   ensureContext,
   ensureUI,
   ensureValidState,
   escapeReg,
   extractCustomerName,
-  extractReviewEntities,
   fetchSlots,
   filterSlotsByDaypart,
   filterSlotsByWindow,
@@ -2683,7 +2520,6 @@ const __moduleDeps = {
   renderSlotsList,
   reply,
   resolveProReply,
-  resolveReviewMenuIntent,
   resolveServiceFromText,
   safeParseDateWithLock,
   safeSend,
@@ -2712,6 +2548,7 @@ const __moduleDeps = {
   uniqueTimesFromSlots,
   unlockBooking,
   updateBookingByComposite,
+  isSlotFreeOnCalendar,
   updateBookingByEventId,
   updateEventSafe,
   validateDateInRange,
@@ -2777,8 +2614,6 @@ const __moduleShared = {
   set QA_ASK(value) { QA_ASK = value; },
   get GREET_COOLDOWN_MS() { return GREET_COOLDOWN_MS; },
   set GREET_COOLDOWN_MS(value) { GREET_COOLDOWN_MS = value; },
-  get __lastReminderSlotKey() { return __lastReminderSlotKey; },
-  set __lastReminderSlotKey(value) { __lastReminderSlotKey = value; },
 };
 const __modules = Object.create(null);
 __modules["conversation/helpers"] = createDomain0(__moduleDeps, __moduleShared);
@@ -2790,6 +2625,7 @@ __modules["catalog/services"] = createDomain5(__moduleDeps, __moduleShared);
 __modules["conversation/privacy"] = createDomain6(__moduleDeps, __moduleShared);
 __modules["conversation/transport"] = createDomain7(__moduleDeps, __moduleShared);
 __modules["conversation/state"] = createDomain8(__moduleDeps, __moduleShared);
+__modules["conversation/next-step"] = createNextStep(__moduleDeps);
 __modules["booking/availability"] = createDomain9(__moduleDeps, __moduleShared);
 __modules["booking/calendar"] = createDomain10(__moduleDeps, __moduleShared);
 __modules["booking/edit"] = createDomain11(__moduleDeps, __moduleShared);

@@ -1,434 +1,190 @@
 import { log } from './logger.js';
+import { levenshtein } from './fuzzy-matching.js';
 
 const __dateParsingInProgress = new Set();
 
+const MONTHS = {
+  gennaio: 0, gen: 0, febbraio: 1, feb: 1, marzo: 2, mar: 2, aprile: 3, apr: 3,
+  maggio: 4, mag: 4, giugno: 5, giu: 5, luglio: 6, lug: 6, agosto: 7, ago: 7,
+  settembre: 8, sett: 8, set: 8, ottobre: 9, ott: 9, novembre: 10, nov: 10, dicembre: 11, dic: 11,
+};
+const WEEKDAYS = {
+  domenica: 0, dom: 0, lunedi: 1, lun: 1, martedi: 2, mar: 2, mercoledi: 3, mer: 3,
+  giovedi: 4, gio: 4, venerdi: 5, ven: 5, sabato: 6, sab: 6,
+};
+const NUMBER_WORDS = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci',
+  'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove',
+  'venti', 'ventuno', 'ventidue', 'ventitre', 'ventiquattro', 'venticinque', 'ventisei', 'ventisette',
+  'ventotto', 'ventinove', 'trenta', 'trentuno'];
+
+const longestFirst = keys => Object.keys(keys).sort((a, b) => b.length - a.length).join('|');
+const MONTH_RE = longestFirst(MONTHS);
+// "mar 15" e' martedi 15, "15 mar" e' 15 marzo: davanti al numero l'abbreviazione vale come giorno.
+const LEADING_MONTH_RE = MONTH_RE.split('|').filter(k => k !== 'mar').join('|');
+const WEEKDAY_RE = longestFirst(WEEKDAYS);
+const HOUR = '(?:[01]?\\d|2[0-3])';
+
+const wordToNumber = word => {
+  if (/^\d+$/.test(word)) return Number(word);
+  if (word === 'un' || word === 'una') return 1;
+  const n = NUMBER_WORDS.indexOf(word);
+  return n < 0 ? null : n;
+};
+
+/** Minuscole, senza accenti, refusi dei giorni corretti, orari tolti: "alle 15" non e' il giorno 15. */
+export function normalizeDateText(input) {
+  let s = String(input ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[“”"'’`]/g, '').replace(/[?!,;()[\]{}<>]+/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/[a-z]{5,}/g, token => {
+    if (WEEKDAYS[token] !== undefined || MONTHS[token] !== undefined) return token;
+    return Object.keys(WEEKDAYS).find(day => day.length > 5 && Math.abs(day.length - token.length) <= 1 &&
+      day[0] === token[0] && levenshtein(day, token) <= 1) || token;
+  });
+  return s
+    .replace(new RegExp(`\\b(?:dalle|alle|verso le|verso|per le|dopo le|prima delle|entro le|ore|h)\\s*${HOUR}(?:\\s*(?:[:.,]|e)\\s*[0-5]\\d|\\s*\\/\\s*${HOUR}|\\s+e\\s+(?:mezza|un quarto))?(?=$|[^\\d/.:-]|[.](?:\\s|$))`, 'g'), ' ')
+    .replace(new RegExp(`\\b${HOUR}\\s*:\\s*[0-5]\\d\\b`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:0?[1-9]|1[0-2])\\s*(?:am|pm)\\b`, 'g'), ' ')
+    // 10.30 e 10.00 sono orari: nessun mese si chiama 0, 13 o piu'.
+    .replace(new RegExp(`\\b${HOUR}\\.(?:00|1[3-9]|[2-5]\\d)\\b(?![./-]\\d)`, 'g'), ' ')
+    .replace(/\s+/g, ' ').replace(/^[.: -]+|[.: -]+$/g, '').trim();
+}
+
+const at = (y, m, d) => {
+  const date = new Date(y, m, d, 12, 0, 0, 0);
+  return date.getFullYear() === y && date.getMonth() === m && date.getDate() === d ? date : null;
+};
+const fullYear = text => (text == null ? null : Number(text) < 100 ? 2000 + Number(text) : Number(text));
+
+/** Giorno e mese scritti per esteso o in cifre: e' l'unica informazione certa, vince su tutto il resto. */
+function explicitDate(s, today) {
+  let y, m, d;
+  let match = s.match(/\b(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})\b/);
+  if (match) return at(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+
+  if ((match = s.match(/\b(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?\b/)) ||
+      // "15 12" vale solo se nel messaggio non c'e' altro
+      (match = s.match(/^(?:il |data )?(\d{1,2}) (\d{1,2})(?: (\d{4}|\d{2}))?$/))) {
+    [d, m, y] = [Number(match[1]), Number(match[2]) - 1, fullYear(match[3])];
+  } else {
+    const words = s.replace(new RegExp(`\\b(primo|${NUMBER_WORDS.slice(1).join('|')})(?= (?:di )?(?:${MONTH_RE})\\b)`, 'g'),
+      word => (word === 'primo' ? '1' : String(wordToNumber(word))));
+    if ((match = words.match(new RegExp(`\\b(\\d{1,2})\\s*[°º]?\\s*(?:di\\s+)?(${MONTH_RE})\\b(?:\\s+(\\d{4}))?`)))) {
+      [d, m, y] = [Number(match[1]), MONTHS[match[2]], fullYear(match[3])];
+    } else if ((match = words.match(new RegExp(`\\b(${LEADING_MONTH_RE})\\s+(\\d{1,2})\\b(?:\\s+(\\d{4}))?`)))) {
+      [d, m, y] = [Number(match[2]), MONTHS[match[1]], fullYear(match[3])];
+    } else return null;
+  }
+  if (y != null) return at(y, m, d);
+  const date = at(today.getFullYear(), m, d) || at(today.getFullYear() + 1, m, d);
+  return date && date < today ? at(date.getFullYear() + 1, m, d) : date;
+}
+
+/** Primo giorno del mese numero `day` da oggi in poi, eventualmente nel giorno della settimana richiesto. */
+function nextMonthDay(day, today, weekday = null, months = 14) {
+  if (day < 1 || day > 31) return null;
+  for (let k = 0; k < months; k++) {
+    const first = new Date(today.getFullYear(), today.getMonth() + k, 1);
+    const date = at(first.getFullYear(), first.getMonth(), day);
+    if (date && date >= today && (weekday == null || date.getDay() === weekday)) return date;
+  }
+  return null;
+}
+
+/** Giorno della settimana citato nel testo (0 = domenica), senza confondere "15 mar" con martedi. */
+export function weekdayInText(input) {
+  const s = normalizeDateText(input).replace(/\b\d{1,2}\s*mar\b/g, ' ');
+  const match = s.match(new RegExp(`\\b(${WEEKDAY_RE})\\b`));
+  return match ? WEEKDAYS[match[1]] : null;
+}
+
 /**
- * The `parseUnifiedDate` function in JavaScript parses a textual date input into a Date object,
- * considering various formats and relative date expressions.
- * @param text - The function `parseUnifiedDate` is designed to parse a date from a given text input.
- * It attempts to extract and interpret date information from the text and return a corresponding
- * `Date` object.
- * @param [baseDate] - The `baseDate` parameter in the `parseUnifiedDate` function is used to provide a
- * reference date for parsing relative dates. If no `baseDate` is provided, the current date and time
- * will be used as the base date for parsing. This allows for parsing dates relative to a specific
- * reference
- * @returns The function `parseUnifiedDate` returns a Date object representing the parsed date from the
- * input text, based on the rules and conditions specified within the function. If no valid date can be
- * parsed from the input text, the function returns `null`.
+ * Data italiana, anche dentro una frase. Ordine: data scritta, oggi/domani, "tra N giorni",
+ * giorno della settimana (con numero o "prossimo"), giorno del mese. Mezzogiorno locale oppure null.
  */
 export function parseUnifiedDate(text, baseDate = new Date()) {
   if (text == null) return null;
+  const s = normalizeDateText(text);
+  if (!s) return null;
+  const base = baseDate instanceof Date && !Number.isNaN(baseDate.getTime()) ? baseDate : new Date();
+  const today = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const inDays = n => at(today.getFullYear(), today.getMonth(), today.getDate() + n) ||
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12);
 
-  // Fix: evita ReferenceError su `original` e normalizza in modo consistente
-  const original = String(text ?? "");
+  const written = explicitDate(s, today);
+  if (written) return written;
 
-  const stripDiacritics = (s) =>
-    String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/\bdopo ?domani\b/.test(s)) return inDays(2);
+  if (/\bdomani\b/.test(s)) return inDays(1);
+  if (/\b(?:oggi|stamattina|stasera|stamani)\b/.test(s)) return inDays(0);
 
-  const normalize = (s) => {
-    let t = stripDiacritics(String(s ?? "").toLowerCase().trim());
-    t = t.replace(/[“”"']/g, "");
-    t = t.replace(/\s+/g, " ").trim();
-    // rimuove punteggiatura ai bordi (così "domani?" / "15/12," ecc)
-    t = t
-      .replace(/^[?!.,;:()\[\]{}<>]+/g, "")
-      .replace(/[?!.,;:()\[\]{}<>]+$/g, "")
-      .trim();
-    return t;
-  };
+  let match = s.match(/\b(\d{1,2})\s*[°º]? (?:del |di )?(?:mese prossimo|prossimo mese)\b/);
+  if (match) return at(new Date(today.getFullYear(), today.getMonth() + 1, 1).getFullYear(),
+    (today.getMonth() + 1) % 12, Number(match[1]));
 
-  // Evita falsi positivi: se l'input è SOLO un orario, non è una data
-  const __n0 = normalize(original);
-  if (
-    /^(?:alle\s*)?(?:[01]?\d|2[0-3])\s*[:.]\s*[0-5]\d\s*\??\s*$/i.test(__n0) ||
-    /^(?:alle\s*)?(?:1[0-2]|0?[1-9])(?:\s*[:.]\s*[0-5]\d)?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)\s*\??\s*$/i.test(__n0)
-  ) return null;
-
-  let s = normalize(original);
-
-  // Evita falsi positivi: un orario tipo "alle 12.30" / "dalle 15:30" non è una data
-  s = s.replace(/\b(?:alle|ore|h|dalle)\s*([01]?\d|2[0-3])\s*[.:,]\s*([0-5]\d)\b/gi, " ");
-
-  // Evita falso positivo: "verso le 11/12" (range orario) non è una data (11 dicembre)
-  s = s.replace(/\b(?:alle|verso|ore|dalle)\s+([01]?\d|2[0-3])\s*\/\s*([01]?\d|2[0-3])\b/g, " ");
-
-  const base =
-    baseDate instanceof Date && !Number.isNaN(baseDate.getTime()) ?
-      new Date(baseDate) :
-      new Date();
-
-  const baseDay = new Date(base);
-  baseDay.setHours(0, 0, 0, 0);
-
-  const setNoon = (d) => {
-    if (!(d instanceof Date) || Number.isNaN(d.getTime())) return null;
-    d.setHours(12, 0, 0, 0);
-    return d;
-  };
-
-  const isValidDate = (d, y, m, day) =>
-    d instanceof Date &&
-    !Number.isNaN(d.getTime()) &&
-    d.getFullYear() === y &&
-    d.getMonth() === m &&
-    d.getDate() === day;
-
-  const makeDate = (y, m, day) => {
-    const d = new Date(y, m, day, 12, 0, 0, 0);
-    return isValidDate(d, y, m, day) ? d : null;
-  };
-
-  const normalizeYear = (yy) => {
-    if (yy == null) return null;
-    const n = parseInt(String(yy), 10);
-    if (Number.isNaN(n)) return null;
-    if (n < 100) return 2000 + n; // 25 -> 2025
-    return n;
-  };
-
-  const rollFutureIfMissingYear = (d) => {
-    if (d && d < baseDay) d.setFullYear(d.getFullYear() + 1);
-    return d;
-  };
-
-  const addDays = (n) => {
-    const d = new Date(baseDay);
-    d.setDate(d.getDate() + n);
-    return setNoon(d);
-  };
-
-  const addMonths = (n) => {
-    const d = new Date(baseDay);
-    d.setMonth(d.getMonth() + n);
-    return setNoon(d);
-  };
-
-  const addYears = (n) => {
-    const d = new Date(baseDay);
-    d.setFullYear(d.getFullYear() + n);
-    return setNoon(d);
-  };
-
-  const wordToNumber = (w) => {
-    const map = {
-      un: 1,
-      uno: 1,
-      una: 1,
-      due: 2,
-      tre: 3,
-      quattro: 4,
-      cinque: 5,
-      sei: 6,
-      sette: 7,
-      otto: 8,
-      nove: 9,
-      dieci: 10,
-      undici: 11,
-      dodici: 12,
-      tredici: 13,
-      quattordici: 14,
-      quindici: 15,
-      sedici: 16,
-      diciassette: 17,
-      diciotto: 18,
-      diciannove: 19,
-      venti: 20,
-      ventuno: 21,
-      ventidue: 22,
-      ventitre: 23,
-      ventiquattro: 24,
-      venticinque: 25,
-      ventisei: 26,
-      ventisette: 27,
-      ventotto: 28,
-      ventinove: 29,
-      trenta: 30,
-      trentuno: 31,
-    };
-    if (w == null) return null;
-    const t = normalize(w);
-    if (/^\d+$/.test(t)) return parseInt(t, 10);
-    return map[t] ?? null;
-  };
-
-  // --- 1) Relativi (anche dentro frasi) ---
-  // "oggi" / "domani?" / "dopodomani" / "dopo domani"
-  if (/\boggi\b/.test(s)) return addDays(0);
-  if (/\b(dopodomani|dopo domani)\b/.test(s)) return addDays(2);
-  if (/\bdomani\b/.test(s)) return addDays(1);
-
-  // "<giorno> del mese prossimo" (es. "17 del mese prossimo", "giorno 17 del prossimo mese")
-  {
-    const mNext = s.match(/\b(?:giorno\s+)?(\d{1,2})(?:\s*(?:°|º))?\s+(?:del\s+)?(?:mese\s+prossim[oa]|prossimo\s+mese)\b/);
-    if (mNext) {
-      const day = parseInt(mNext[1], 10);
-      if (day >= 1 && day <= 31) {
-        let y = baseDay.getFullYear();
-        let m = baseDay.getMonth() + 1; // prossimo mese
-        if (m > 11) {
-          m = 0;
-          y += 1;
-        }
-        const d = makeDate(y, m, day);
-        if (d) return d;
-      }
+  match = s.match(/\b(?:tra|fra)\s+([a-z0-9]+)\s*(giorn[oi]|gg?|settiman[ae]|sett|mes[ei]|ann[oi])\b/);
+  if (match) {
+    const n = wordToNumber(match[1]);
+    if (n != null) {
+      if (match[2].startsWith('g')) return inDays(n);
+      if (match[2].startsWith('sett')) return inDays(n * 7);
+      const months = match[2].startsWith('a') ? n * 12 : n;
+      return new Date(today.getFullYear(), today.getMonth() + months, today.getDate(), 12);
     }
   }
 
-  // "settimana prossima", "mese prossimo", "anno prossimo"
-  if (/\bsettimana\s+prossima\b/.test(s)) return addDays(7);
-  if (/\bmese\s+prossim[oa]\b/.test(s)) return addMonths(1);
-  if (/\banno\s+prossim[oa]\b/.test(s)) return addYears(1);
-
-  // "tra/fra X giorni|settimane|mesi|anni" (X cifra o parola)
-  {
-    const rel = s.match(
-      /\b(tra|fra)\s+([a-z0-9]+)\s*(giorno|giorni|g|gg|settimana|settimane|sett|mese|mesi|anno|anni)\b/
-    );
-    if (rel) {
-      const n = wordToNumber(rel[2]);
-      const unit = rel[3];
-      if (n != null && n >= 0) {
-        if (unit === "giorno" || unit === "giorni" || unit === "g" || unit === "gg")
-          return addDays(n);
-        if (unit === "settimana" || unit === "settimane" || unit === "sett")
-          return addDays(n * 7);
-        if (unit === "mese" || unit === "mesi") return addMonths(n);
-        if (unit === "anno" || unit === "anni") return addYears(n);
-      }
-    }
+  // La settimana dopo questa, da lunedi: "venerdi prossimo" detto martedi e' quello della settimana dopo.
+  const daysToNextMonday = ((8 - today.getDay()) % 7) || 7;
+  const nextWeek = /\b(?:settimana prossima|prossima settimana|settimana dopo)\b/.test(s);
+  match = s.match(new RegExp(`\\b(${WEEKDAY_RE})\\b(?:\\s+(?:il\\s+)?(\\d{1,2})\\b)?`));
+  if (match) {
+    const weekday = WEEKDAYS[match[1]];
+    if (match[2]) return nextMonthDay(Number(match[2]), today, weekday) || nextMonthDay(Number(match[2]), today);
+    const named = new RegExp(`\\bprossim[oa] ${match[1]}\\b|\\b${match[1]} prossim[oa]\\b`).test(s);
+    if (nextWeek || named) return inDays(daysToNextMonday + (weekday + 6) % 7);
+    return inDays(((weekday - today.getDay() + 7) % 7) || 7);
   }
+  if (nextWeek) return inDays(daysToNextMonday);
+  if (/\b(?:mese prossimo|prossimo mese)\b/.test(s)) return at(new Date(today.getFullYear(), today.getMonth() + 1, 1).getFullYear(), (today.getMonth() + 1) % 12, 1);
 
-  // --- 2) Giorni della settimana ---
-  {
-    const weekdayMap = {
-      lunedi: 1,
-      lun: 1,
-      martedi: 2,
-      mar: 2,
-      mercoledi: 3,
-      mer: 3,
-      giovedi: 4,
-      gio: 4,
-      venerdi: 5,
-      ven: 5,
-      sabato: 6,
-      sab: 6,
-      domenica: 0,
-      dom: 0,
-    };
+  match = s.match(/\b(?:il|giorno|per il|del)\s+(\d{1,2})\b/) || s.match(/^(\d{1,2})\s*[°º]?$/);
+  return match ? nextMonthDay(Number(match[1]), today) : null;
+}
 
-    const w = s.match(
-      /\b(lunedi|lun|martedi|mar|mercoledi|mer|giovedi|gio|venerdi|ven|sabato|sab|domenica|dom)\b/
-    );
-    if (w) {
-      const key = w[1];
-      const targetDow = weekdayMap[key];
-      const baseDow = baseDay.getDay(); // 0=dom
-      let diff = (targetDow - baseDow + 7) % 7;
-      if (diff === 0) diff = 7; // "lunedì" -> prossimo lunedì
-
-      // "<giorno> prossimo" / "prossimo <giorno>" => calcola il prossimo <giorno> e poi +7 giorni
-      const keyRe = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const isWeekdayProssimo = new RegExp(
-        `\\b${keyRe}\\s+prossim[oa]\\b|\\bprossim[oa]\\s+${keyRe}\\b`
-      ).test(s);
-
-      const hasWeekQualifier = /\b(settimana prossima|della prossima settimana)\b/.test(s);
-
-      if (hasWeekQualifier || isWeekdayProssimo) diff += 7;
-
-      const d = new Date(baseDay);
-      d.setDate(d.getDate() + diff);
-      return setNoon(d);
-    }
+/**
+ * Il cliente ha scritto un giorno della settimana che non coincide con la data ("martedi 13 gennaio",
+ * ma il 13 e' mercoledi)? Restituisce le due letture possibili, altrimenti null.
+ */
+export function findDateMismatch(text, baseDate = new Date()) {
+  const weekday = weekdayInText(text);
+  if (weekday == null) return null;
+  const s = normalizeDateText(text);
+  const today = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  let written = explicitDate(s, today);
+  if (!written) {
+    const day = s.match(new RegExp(`\\b(?:${WEEKDAY_RE})\\s+(?:il\\s+)?(\\d{1,2})\\b`));
+    if (!day) return null;
+    // "sabato 23": se un 23 vicino cade di sabato non c'e' nulla da chiedere.
+    if (nextMonthDay(Number(day[1]), today, weekday, 2)) return null;
+    written = nextMonthDay(Number(day[1]), today);
   }
+  if (!written || written.getDay() === weekday) return null;
+  const shift = ((weekday - written.getDay() + 10) % 7) - 3; // il giorno giusto piu' vicino, -3..+3
+  const near = new Date(written.getFullYear(), written.getMonth(), written.getDate() + shift, 12);
+  if (near < today) near.setDate(near.getDate() + 7);
+  return { byDate: written, byWeekday: near };
+}
 
-  // --- 3) Date numeriche (anche dentro frasi) ---
-  // ISO: YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD
-  {
-    const iso = s.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
-    if (iso) {
-      const y = parseInt(iso[1], 10);
-      const m = parseInt(iso[2], 10) - 1;
-      const day = parseInt(iso[3], 10);
-      const d = makeDate(y, m, day);
-      if (d) return d;
-    }
-  }
-
-  // D/M(/Y) con / - . (prova anche M/D se necessario)
-  {
-    const dmy = s.match(/\b(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/);
-    if (dmy) {
-      const a = parseInt(dmy[1], 10);
-      const b = parseInt(dmy[2], 10);
-      const yOpt = normalizeYear(dmy[3]) ?? baseDay.getFullYear();
-
-      // preferenza IT: D/M
-      let d = makeDate(yOpt, b - 1, a);
-
-      // se non valida, prova swap (M/D)
-      if (!d) d = makeDate(yOpt, a - 1, b);
-
-      if (d) {
-        if (dmy[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-  }
-
-  // Spazi: "15 12 2025" / "15 12" (solo se è praticamente tutto il testo)
-  {
-    const spaced = s.match(/^(?:il\s+|data\s+)?(\d{1,2})\s+(\d{1,2})(?:\s+(\d{2,4}))?$/);
-    if (spaced) {
-      const a = parseInt(spaced[1], 10);
-      const b = parseInt(spaced[2], 10);
-      const yOpt = normalizeYear(spaced[3]) ?? baseDay.getFullYear();
-
-      let d = makeDate(yOpt, b - 1, a); // D M
-      if (!d) d = makeDate(yOpt, a - 1, b); // swap
-
-      if (d) {
-        if (spaced[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-  }
-
-  // --- 4) Mese scritto: "15 dicembre", "15 dic 2025", "dicembre 15" ---
-  {
-    const monthMap = {
-      gennaio: 0,
-      gen: 0,
-      febbraio: 1,
-      feb: 1,
-      marzo: 2,
-      aprile: 3,
-      apr: 3,
-      maggio: 4,
-      mag: 4,
-      giugno: 5,
-      giu: 5,
-      luglio: 6,
-      lug: 6,
-      agosto: 7,
-      ago: 7,
-      settembre: 8,
-      set: 8,
-      sett: 8,
-      ottobre: 9,
-      ott: 9,
-      novembre: 10,
-      nov: 10,
-      dicembre: 11,
-      dic: 11,
-    };
-
-    const monthKeys = Object.keys(monthMap)
-      .sort((a, b) => b.length - a.length)
-      .join("|");
-
-    // giorno + mese (+ anno)
-    const dm = s.match(
-      new RegExp(
-        `\\b(\\d{1,2})(?:\\s*(?:°|º))?\\s*(?:di\\s*)?(${monthKeys})\\b(?:\\s+(\\d{2,4}))?`,
-        "i"
-      )
-    );
-    if (dm) {
-      const day = parseInt(dm[1], 10);
-      const mKey = normalize(dm[2]);
-      const mm = monthMap[mKey];
-      const yOpt = normalizeYear(dm[3]) ?? baseDay.getFullYear();
-      let d = makeDate(yOpt, mm, day);
-      if (d) {
-        if (dm[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-
-    // mese + giorno (+ anno)
-    const md = s.match(
-      new RegExp(
-        `\\b(${monthKeys})\\s+(\\d{1,2})(?:\\s*(?:°|º))?\\b(?:\\s+(\\d{2,4}))?`,
-        "i"
-      )
-    );
-    if (md) {
-      const mKey = normalize(md[1]);
-      const day = parseInt(md[2], 10);
-      const mm = monthMap[mKey];
-      const yOpt = normalizeYear(md[3]) ?? baseDay.getFullYear();
-      let d = makeDate(yOpt, mm, day);
-      if (d) {
-        if (md[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-  }
-
-  // --- 5) Giorno del mese dentro frase: "... il 15 ..." ---
-  // Esempi: "voglio un appuntamento il 15 alle 13", "il 9 mattina"
-  {
-    const inPhrase = s.match(/\b(?:il|giorno)\s+(\d{1,2})(?:\s*(?:°|º))?\b/);
-    if (inPhrase) {
-      const day = parseInt(inPhrase[1], 10);
-      if (day >= 1 && day <= 31) {
-        let y = baseDay.getFullYear();
-        let m = baseDay.getMonth();
-
-        for (let k = 0; k < 14; k++) {
-          const d = makeDate(y, m, day);
-          if (d && d >= baseDay) return d;
-
-          m += 1;
-          if (m > 11) {
-            m = 0;
-            y += 1;
-          }
-        }
-        return null;
-      }
-    }
-  }
-
-  // --- 5b) Solo giorno: "9", "il 9", "giorno 9" ---
-  {
-    const onlyDay = s.match(/^(?:il\s+|giorno\s+)?(\d{1,2})(?:\s*(?:°|º))?$/);
-    if (onlyDay) {
-      const day = parseInt(onlyDay[1], 10);
-      if (day >= 1 && day <= 31) {
-        // Miglioria: se il mese corrente non ha quel giorno (es. "31" ad aprile),
-        // prova i mesi successivi fino a trovare una data valida e futura.
-        let y = baseDay.getFullYear();
-        let m = baseDay.getMonth();
-
-        for (let k = 0; k < 14; k++) {
-          const d = makeDate(y, m, day);
-          if (d && d >= baseDay) return d;
-
-          // mese successivo
-          m += 1;
-          if (m > 11) {
-            m = 0;
-            y += 1;
-          }
-        }
-        return null;
-      }
-    }
-  }
-
-  // --- 6) Fallback: parser esterno se presente ---
-  if (typeof parseDaySmart === "function") {
-    const d = parseDaySmart(String(text), {
-      baseDate: baseDay
-    });
-    if (d && !Number.isNaN(d.getTime())) return setNoon(new Date(d));
-  }
-
-  return null;
+/** "sabato 10" con il 10 che non e' un sabato vicino: e' l'ora. Diventa "sabato alle 10". */
+export function spellOutHour(text, baseDate = new Date()) {
+  const raw = String(text ?? '');
+  const weekday = weekdayInText(raw);
+  const s = normalizeDateText(raw);
+  const match = s.match(new RegExp(`\\b(?:${WEEKDAY_RE})\\s+(\\d{1,2})$`));
+  if (weekday == null || !match || !/\d{1,2}[\s?.!]*$/.test(raw)) return raw;
+  const n = Number(match[1]);
+  const today = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  if (n < 8 || n > 20 || nextMonthDay(n, today, weekday, 2)) return raw;
+  return raw.replace(/(\d{1,2})([\s?.!]*)$/, 'alle $1$2');
 }
 
 /**

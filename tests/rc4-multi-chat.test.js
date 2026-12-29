@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMultiServicePlan,enabledProfessionals,prepareMultiInterval,verifyMultiAvailability,commitMultiBooking,createMultiBookingConversation} from '../src/services/multi-booking-chat.js';
+import {createMultiServicePlan,enabledProfessionals,prepareMultiInterval,verifyMultiAvailability,commitMultiBooking} from '../src/services/multi-booking-chat.js';
 
 const services=[{id:1,name:'Manicure',baseDuration:45,buffer:10,price:30},{id:2,name:'Pedicure',baseDuration:30,buffer:15,price:25}];
 test('multi service plan validates catalog entries and rejects duplicates',async()=>{
@@ -46,15 +46,4 @@ test('transaction inserts one appointment and two ordered services with Calendar
  assert.equal(calls.filter(x=>x.sql.includes('INSERT INTO public.appointment_services')).length,2);
  assert.ok(calls.some(x=>x.sql.includes('INSERT INTO public.calendar_outbox')));
  assert.equal(calls.at(-1).sql,'COMMIT');
-});
-test('multi booking chat demands privacy acceptance before collecting services',async()=>{
- const sent=[];const conversation=createMultiBookingConversation({db:{},send:async(id,message)=>sent.push(message),calendarClient:async()=>{},privacyText:()=> 'Informativa del salone'});
- assert.equal(await conversation.handle('393331234567@c.us','/multi'),true);
- assert.match(sent.at(-1),/ACCETTO/);
- assert.equal(await conversation.handle('393331234567@c.us','altro'),true);
- assert.match(sent.at(-1),/ACCETTO/);
- assert.equal(await conversation.handle('393331234567@c.us','ACCETTO'),true);
- assert.match(sent.at(-1),/separati da virgola/);
- conversation.cancel('393331234567@c.us');
- assert.equal(await conversation.handle('393331234567@c.us','manicure, pedicure'),false);
 });

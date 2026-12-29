@@ -1,13 +1,17 @@
 /** Public operational preferences only. Never store passwords or API tokens here. */
 export const SETTINGS = Object.freeze({
  salon_name: {max:80}, salon_phone:{max:35, pattern:/^[+\d ()-]*$/},
+ salon_address:{max:200},
  review_url:{max:300, pattern:/^https:\/\/[^\s]+$/},
  appointment_notice:{max:500}, ai_info_disclaimer:{max:300},
 });
+/** Il nome e' obbligatorio; gli altri campi si possono svuotare per toglierli dai messaggi. */
 export function validateSetting(key,value) {
  const rule=SETTINGS[key];
- if(!rule||typeof value!=='string'||!value.trim()||value.length>rule.max || (rule.pattern&&!rule.pattern.test(value))) throw new Error('Invalid salon setting');
- return value.trim();
+ if(!rule||typeof value!=='string'||value.length>rule.max) throw new Error('Invalid salon setting');
+ const clean=value.trim();
+ if(clean?(rule.pattern&&!rule.pattern.test(clean)):key==='salon_name') throw new Error('Invalid salon setting');
+ return clean;
 }
 export async function setSalonSetting(db,key,value) {
  const accepted=validateSetting(key,value);

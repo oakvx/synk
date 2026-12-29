@@ -1,3 +1,5 @@
+import { buildReminderMessage, buildReviewMessage } from '../../util/appointment-messages.js';
+import { dueForConfirmation, dueForReminder, dueForReview, withinSendingHours } from '../../util/reminder-windows.js';
 /**
  * booking/notifications: extracted from the booking orchestrator.
  * Dependencies are supplied by the compatibility facade (src/core/util.js).
@@ -11,12 +13,8 @@ export function createModule(dependencies, shared) {
     __looksLikeReviewAnswer,
     atNoon,
     bestServiceBySynonyms,
-    buildConfirmMessage,
-    buildReviewMessage,
     cfgServiceItem,
     config,
-    dueForConfirmation,
-    dueForReview,
     formatDateWithWeekdayIT,
     fuzzyServiceSafe,
     loadBookings,
@@ -25,7 +23,6 @@ export function createModule(dependencies, shared) {
     matchProFromFreeText,
     norm,
     normalizeRecipientId,
-    now,
     parseHHMM,
     parseTimeSmart,
     parseUnifiedDate,
@@ -102,7 +99,7 @@ async function maybeHandleReviewReply(client, chatId, text, state) {
   if (!withinWindow) return false;
 
   // Se siamo in mezzo a un flow, intercetta SOLO se il testo è chiaramente feedback
-  if (inFlow && !/\b(andat[oa]|tutto\s+(?:bene|ok)|male|pessim|cos[iì]\s*cos[iì])\b/i.test(msg)) {
+  if (inFlow && !/\b(andat[oa]|tutto\s+(?:bene|ok)|male|pessim|cos[iì]\s*cos[iì])(?![\wà-ÿ])/i.test(msg)) {
     return false;
   }
 
@@ -119,7 +116,7 @@ async function maybeHandleReviewReply(client, chatId, text, state) {
     const proTxt = pro ? ` con ${pro}` : "";
     resp = `Grazie! Ci fa davvero piacere${svcTxt}${proTxt} `;
   } else if (negative) {
-    resp = "Mi dispiace  Vuoi dirmi cosa non è andato? Così possiamo migliorare.";
+    resp = "Mi dispiace. Vuoi dirmi cosa non è andato? Così possiamo migliorare.";
   }
 
   await reply(client, chatId, resp, {
@@ -131,285 +128,61 @@ async function maybeHandleReviewReply(client, chatId, text, state) {
   return true;
 }
 
-async function reviewFollowupsTick(sendFn, opts = {}) {
-  const {
-    windowMinutes,
-    lookbackDays = 3,
-    minAfterEndMinutes = 15,
-    batchLimit = 20
-  } = opts;
-  if (typeof sendFn !== "function")
-    throw new Error("reviewFollowupsTick: sendFn mancante");
-
+/**
+ * Un solo ciclo per tutti i messaggi automatici: sceglie le prenotazioni, invia, e segna
+ * "inviato" solo se l'invio e' andato a buon fine. Il segno sta nel database.
+ */
+async function notifyDue(sendFn, { due, flag, message, batchLimit, label, onSent = null }) {
+  if (typeof sendFn !== "function") throw new Error(`${label}: sendFn mancante`);
   const now = Date.now();
-  const reviewWindow = { windowMinutes, lookbackDays, minAfterEndMinutes };
-  const arr = loadBookings();
+  if (!withinSendingHours(now)) return 0;
   let sent = 0;
-
-  if (!Array.isArray(arr)) return 0;
-
-  for (const b of arr) {
+  for (const booking of loadBookings().slice()) {
     if (sent >= batchLimit) break;
-    if (!b || b.status === "cancelled") continue;
-    if (b.reviewAsked) continue;
-
-    const startMs = Date.parse(b.startTime);
-    const endMs = startMs + (Number(b.durationMin) || 0) * 60_000;
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
-
-    if (dueForReview(endMs, now, reviewWindow)) {
-      const toId = normalizeRecipientId(b);
-      if (!toId) continue;
-
-      try {
-        await sendFn(toId, buildReviewMessage(b));
-        try {
-          __rememberReviewPrompt(toId, b);
-        } catch (e) { }
-        await updateBookingByEventId(b.eventId, {
-          reviewAsked: true,
-          reviewAskedAt: new Date().toISOString(),
-        });
-        sent++;
-      } catch (e) {
-        log("warn", "[reviewFollowupsTick] invio fallito:", e?.message || e);
-      }
+    if (!booking || booking[flag] || /cancel|annull|no_show/i.test(String(booking.status || ""))) continue;
+    if (!due(booking, now)) continue;
+    const recipient = normalizeRecipientId(booking);
+    if (!recipient) continue;
+    try {
+      if (!(await sendFn(recipient, message(booking, new Date(now))))) continue; // non consegnato: si riprova
+      onSent?.(recipient, booking);
+      if (await updateBookingByEventId(booking.eventId, { [flag]: true, [`${flag}At`]: new Date(now).toISOString() })) sent++;
+      else booking[flag] = true;
+    } catch (error) {
+      log("warn", `[${label}] invio fallito`, { code: error?.code || "unknown" });
     }
   }
   return sent;
 }
 
-async function confirmAppointmentsTick(sendFn, opts = {}) {
-  const {
-    leadMinutes = 180,
-    windowMinutes = 15,
-    batchLimit = 20
-  } = opts;
-  if (typeof sendFn !== "function")
-    throw new Error("confirmAppointmentsTick: sendFn mancante");
+const createdAt = booking => Date.parse(booking.createdAt || "");
 
-  const now = Date.now();
-  const reminderWindow = { leadMinutes, windowMinutes };
-  const arr = loadBookings();
-  let sent = 0;
-
-  if (!Array.isArray(arr)) return 0;
-
-  for (const b of arr) {
-    if (sent >= batchLimit) break;
-    if (!b || b.status === "cancelled") continue;
-
-    const startMs = Date.parse(b.startTime);
-    if (!Number.isFinite(startMs)) continue;
-    if (!b.confirmAsked && dueForConfirmation(startMs, now, reminderWindow)) {
-      const recipient = normalizeRecipientId(b);
-      if (!recipient) continue;
-      try {
-        await sendFn(recipient, buildConfirmMessage(b));
-        await updateBookingByEventId(b.eventId, {
-          confirmAsked: true,
-          confirmAskedAt: new Date().toISOString(),
-        });
-        sent++;
-      } catch (e) {
-        log("warn",
-          "[confirmAppointmentsTick] invio fallito:",
-          e?.message || e
-        );
-      }
-    }
-  }
-  return sent;
+/** Promemoria del giorno prima, recuperato anche se il PC era spento. */
+function remind24hTick(sendFn, { batchLimit = 120 } = {}) {
+  return notifyDue(sendFn, {
+    label: "remind24hTick", flag: "reminder24hSent", batchLimit, message: buildReminderMessage,
+    due: (b, now) => dueForReminder(Date.parse(b.startTime), now, { createdMs: createdAt(b) }),
+  });
 }
 
-function resolveReviewMenuIntent(raw) {
-  const s = String(raw || "").trim();
-  if (!s) return null;
-
-  for (const it of __REVIEW_MENU_INTENTS) {
-    if (it.re.test(s)) return it.action;
-  }
-  return null;
+function confirmAppointmentsTick(sendFn, { leadMinutes = 180, windowMinutes = 15, batchLimit = 20 } = {}) {
+  return notifyDue(sendFn, {
+    label: "confirmAppointmentsTick", flag: "confirmAsked", batchLimit, message: buildReminderMessage,
+    due: (b, now) => dueForConfirmation(Date.parse(b.startTime), now, { leadMinutes, windowMinutes, createdMs: createdAt(b) }),
+  });
 }
 
-function extractReviewEntities(chatId, raw) {
-  if (!raw) return null;
-  const text = String(raw);
-
-  // Se è un comando/menu ("cambia trattamento", "orario", ecc.) NON fare slot-filling:
-  // deve gestirlo il menu di review_intake.
-  try {
-    const intent = (typeof resolveReviewMenuIntent === "function") ? resolveReviewMenuIntent(text) : null;
-    if (intent) return null;
-  } catch { }
-
-  const out = {};
-
-  // Servizio (anti-falso-positivo: "appuntamento", "trattamento", ecc.)
-  try {
-    const low = (typeof norm === "function" ? norm(text) : text.toLowerCase());
-
-    const svcText = low
-      .replace(/[^\p{L}\p{N}\s]/gu, " ")
-      .replace(/\b(prenot\w*|appunt\w*|booking|trattament\w*|servizi?|cambia|modifica|sposta|annulla|conferma|continua|avanti|procedi|giorno|data|quando|orario|ora)\b/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (svcText && svcText.length >= 4) {
-      const svc =
-        (typeof resolveServiceFromText === "function" ? resolveServiceFromText(svcText) : null) ||
-        (typeof bestServiceBySynonyms === "function" ? bestServiceBySynonyms(svcText) : null) ||
-        (typeof fuzzyServiceSafe === "function" ? fuzzyServiceSafe(svcText) : null) ||
-        null;
-      if (svc) out.service = svc;
-    }
-  } catch { }
-
-  // Data
-  try {
-    const d =
-      (typeof safeParseDateWithLock === "function" ? safeParseDateWithLock(chatId, text) : null) ||
-      (typeof parseUnifiedDate === "function" ? parseUnifiedDate(text) : null) ||
-      null;
-    if (d && !Number.isNaN(new Date(d).getTime())) {
-      const dd = new Date(d);
-      const at12 = typeof atNoon === "function" ? atNoon(dd) : dd;
-      out.when = at12;
-    }
-  } catch { }
-
-  // Orario
-  try {
-    const hhmm =
-      (typeof parseTimeSmart === "function" ? parseTimeSmart(text) : null) ||
-      (typeof parseHHMM === "function" ? parseHHMM(text) : null) ||
-      null;
-    if (hhmm) out.time = hhmm;
-  } catch { }
-
-  // Professionista
-  try {
-    const anyRe = /\b(chiunque|qualsiasi|va\s*bene\s*chiunque|non\s*mi\s*interessa|indifferente|nessuna\s+preferenza)\b/i;
-    if (anyRe.test(text)) {
-      out.professionalAny = true;
-    } else {
-      const list = Object.entries(config?.professionals || {}).map(([email, p]) => ({
-        email,
-        name: (p?.name) || email,
-      }));
-
-      let hit = null;
-      if (typeof matchProFromFreeText === "function") {
-        hit = matchProFromFreeText(text, list);
-      }
-
-      // fallback semplice: contiene nome
-      if (!hit) {
-        const q = (typeof norm === "function" ? norm(text) : text.toLowerCase());
-        for (const p of list) {
-          const nn = (typeof norm === "function" ? norm(p.name) : String(p.name).toLowerCase());
-          if (nn && (q.includes(nn) || nn.includes(q))) {
-            hit = p;
-            break;
-          }
-        }
-      }
-
-      if (hit) {
-        out.professionalName = hit.name;
-        out.professionalEmail = hit.email || null;
-        out.professionalAny = false;
-      }
-    }
-  } catch { }
-
-  return Object.keys(out).length ? out : null;
+function reviewFollowupsTick(sendFn, { windowMinutes, lookbackDays = 3, minAfterEndMinutes = 15, batchLimit = 20 } = {}) {
+  return notifyDue(sendFn, {
+    label: "reviewFollowupsTick", flag: "reviewAsked", batchLimit, message: buildReviewMessage,
+    due: (b, now) => dueForReview(Date.parse(b.endTime || "") || Date.parse(b.startTime) + (Number(b.durationMin) || 0) * 60_000,
+      now, { windowMinutes, lookbackDays, minAfterEndMinutes }),
+    onSent: (to, b) => { try { __rememberReviewPrompt(to, b); } catch { } },
+  });
 }
 
-function buildReviewIntakePrompt(col = {}) {
-  const map = {
-    "1": "edit_service",
-    "2": "edit_professional",
-    "3": "edit_when",
-    "4": "edit_time",
-    "5": "continue",
-  };
 
-  // Professionista
-  let proTxt = "-";
-  try {
-    if (col.professionalAny === true) {
-      proTxt = "Non mi interessa";
-    } else if (col.professionalEmail) {
-      const n = (typeof proNameByEmailSafe === "function") ? proNameByEmailSafe(col.professionalEmail) : "";
-      proTxt = (n && String(n).trim()) ? n : col.professionalEmail;
-    } else if (col.professionalName) {
-      proTxt = String(col.professionalName);
-    }
-  } catch { }
 
-  // Servizio
-  let svcTxt = "-";
-  try {
-    if (col.service) {
-      const it = (typeof cfgServiceItem === "function") ? cfgServiceItem(col.service) : null;
-
-      const label = (it && (it.label || it.name)) || col.service;
-      svcTxt = String(label);
-    }
-  } catch { }
-
-  // Giorno
-  let dayTxt = "-";
-  try {
-    if (col.when) {
-      dayTxt = (typeof formatDateWithWeekdayIT === "function") ?
-        formatDateWithWeekdayIT(col.when) :
-        (col.when?.toLocaleDateString?.("it-IT") || String(col.when));
-    }
-  } catch { }
-
-  // Orario
-  let timeTxt = "—";
-  try {
-    if (col.time) {
-      timeTxt = String(col.time);
-    } else if (col._preferredTime) {
-      timeTxt = `~${String(col._preferredTime)} (preferenza)`;
-    }
-  } catch { }
-
-  /*
-   const header =
-      ` Ho capito così:\n` +
-      `- Trattamento: ${svcTxt}\n` +
-      `- Professionista: ${proTxt}\n`
-      `- Giorno: ${dayTxt}\n` +
-      `- Orario: ${timeTxt}\n`;
-  */
-  const header =
-    ` Ho capito così:\n` +
-    `- Trattamento: ${svcTxt}\n` +
-    `- Professionista: ${proTxt}\n` +
-    `- Giorno: ${dayTxt}\n` +
-    `- Orario: ${timeTxt}\n`;
-  const menu =
-    `\n Vuoi modificare qualcosa?\n` +
-    `1) ${col.service ? "Cambia trattamento" : "Scegli trattamento"}\n` +
-    `2) ${(col.professionalAny || col.professionalName || col.professionalEmail) ? "Cambia professionista" : "Scegli professionista"}\n` +
-    `3) ${col.when ? "Cambia giorno" : "Scegli giorno"}\n` +
-    `4) ${(col.time || col._preferredTime) ? "Cambia orario" : "Scegli orario"}\n` +
-    `5)  Conferma e continua\n` +
-    `\n Puoi rispondere con *5* oppure scrivere: *conferma* / *ok* / *va bene*.\n` +
-    ` Puoi anche scrivere direttamente un dettaglio (trattamento / giorno / orario), es. "refill gel", "dopodomani", "alle 10", "dopodomani alle 10".\n` +
-    `0)  Annulla\n` +
-    `(0-5)`;
-
-  return {
-    msg: header + menu,
-    map
-  };
-}
 
 function __cap(s) {
   const t = String(s || "");
@@ -484,5 +257,5 @@ function startReviewFollowupsLoop(client, opts = {}) {
   };
 }
 
-  return { __rememberReviewPrompt, __markReviewReplied, maybeHandleReviewReply, reviewFollowupsTick, confirmAppointmentsTick, resolveReviewMenuIntent, extractReviewEntities, buildReviewIntakePrompt, __cap, startReviewFollowupsLoop };
+  return { __rememberReviewPrompt, __markReviewReplied, maybeHandleReviewReply, reviewFollowupsTick, remind24hTick, confirmAppointmentsTick, __cap, startReviewFollowupsLoop };
 }

@@ -1,20 +1,28 @@
 /**
- * Explicit, isolated WhatsApp multi-service booking flow.
- * Always verifies salon hours, professional authorizations, DB conflicts and
- * Google freebusy. An appointment is stored in one PG transaction with its
- * Calendar outbox create job. Never claims provider confirmation before sync.
+ * Prenotazione WhatsApp di piu' trattamenti nello stesso appuntamento ("taglio e piega").
+ * Un solo blocco in agenda con la stessa persona. Gli orari proposti e l'ultimo controllo
+ * passano dalle stesse verifiche della prenotazione singola: apertura, abilitazioni,
+ * PostgreSQL e Google Calendar. Appuntamento ed evento Google sono nella stessa transazione.
  */
+import { DateTime } from 'luxon';
 import { enqueueCalendarJob } from './calendar-outbox.js';
+import { callUs, salonProfile } from './salon-profile.js';
+import { findDateMismatch, parseUnifiedDate } from '../core/util/date-parser.js';
+import { parseHHMM, parseTimeSmart } from '../core/util/date-time.js';
+import { buildAvailabilityCompactMessage, filterSlotsByDaypart } from '../core/util/availability-format.js';
+import { detectAppointmentIntent, wantsHuman } from '../core/util/customer-intents.js';
 
 const ENTRY = /^(?:\/multi|prenotazione multipla|pi[uù] trattamenti)$/i;
-const MULTI_REQUEST = /(?:prenot|appuntament|vorrei|posso).*\b(?:due|tre|quattro|pi[uù]|diversi|sia)\b.*(?:trattament|serviz|lavor|che|,)/i;
+const JOINED = /(?: e | ed |,|\+|&| con | più | piu | anche )/i;
+const PRICE_QUESTION = /\b(?:quanto|prezz\w*|cost\w*|listino|dura(?:no|ta)?)\b/i;
 function folded(s){return String(s||'').toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-/** Only infer a bundle when two distinct full catalog labels appear in the request. */
-export function findMentionedServices(text,serviceNames){
+/** Only infer a bundle when two distinct full catalog labels (or synonyms) appear in the request. */
+export function findMentionedServices(text,serviceNames,synonyms=new Map()){
  const source=folded(text);const matched=[];const occupied=[];
- for(const name of [...serviceNames].sort((a,b)=>b.length-a.length)){
-   const candidate=folded(name);
-   if(candidate.length<3)continue;
+ const labels=[...serviceNames.map(name=>[name,name]),...synonyms].sort((a,b)=>b[0].length-a[0].length);
+ for(const [text,name] of labels){
+   const candidate=folded(text);
+   if(candidate.length<3||matched.some(x=>x.name===name))continue;
    let offset=0;
    while((offset=source.indexOf(candidate,offset))!==-1){
      const end=offset+candidate.length;
@@ -29,28 +37,31 @@ export function findMentionedServices(text,serviceNames){
  return matched.sort((a,b)=>a.offset-b.offset).map(x=>x.name);
 }
 async function mentionedBundle(db,text){
- if(!/(?:prenot|appuntament|vorrei|posso)/i.test(text) || !/(?: e |,|\bpi[uù]\b|\bdue\b|\bsia\b)/i.test(text))return [];
+ if(!JOINED.test(` ${text} `)||PRICE_QUESTION.test(text))return [];
  try {
-   const results=await db.query('SELECT service_name FROM public.services WHERE is_active=true ORDER BY service_name LIMIT 300');
-   return findMentionedServices(text,results.rows.map(r=>r.service_name));
+   const results=await db.query(`SELECT s.service_name,y.synonym FROM public.services s
+     LEFT JOIN public.service_synonyms y USING(service_id) WHERE s.is_active=true ORDER BY s.service_name LIMIT 1000`);
+   const names=[...new Set(results.rows.map(r=>r.service_name))];
+   // Un sinonimo usato da due trattamenti non dice quale si vuole: non si indovina.
+   const synonyms=new Map(),shared=new Set();
+   for(const r of results.rows){
+     const key=folded(r.synonym);
+     if(!key)continue;
+     if(synonyms.has(key)&&synonyms.get(key)!==r.service_name)shared.add(key);
+     synonyms.set(key,r.service_name);
+   }
+   for(const key of shared)synonyms.delete(key);
+   return findMentionedServices(text,names,synonyms);
  }catch{return []; /* Keep the ordinary conversation usable when catalog lookup fails. */}
 }
-const YES = /^(?:si|sì|confermo)$/i;
-const NO = /^(?:no|annulla|stop)$/i;
-const DATE_INPUT = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
+const YES = /^\s*(?:s[iì]+|ok(?:ay)?|va\s*bene|confermo|conferma|certo|perfetto|esatto)(?![\p{L}])/iu;
+const STOP = /^\s*(?:annulla|stop|esci|basta|niente|lascia\s+(?:stare|perdere))\b/i;
 const MAX_AGE = 20*60*1000;
+const MAX_DAYS = 120;
 const truthy = v => v === true || v === 't' || v === '1' || v === 1;
 const label = x => String(x||'').trim();
 const isoDay = date => date.toFormat('yyyy-MM-dd');
-
-export async function parseLocalAppointment(input, {now=Date.now()}={}) {
-  if(typeof input!=='string' || !DATE_INPUT.test(input))throw new TypeError('invalid_date');
-  const {DateTime} = await import('luxon');
-  const date=DateTime.fromFormat(input,'dd/MM/yyyy HH:mm',{zone:'Europe/Rome',locale:'it'});
-  if(!date.isValid || date.toFormat('dd/MM/yyyy HH:mm')!==input ||
-    date.toMillis()<=now || date.toMillis()>now+90*24*60*60*1000)throw new TypeError('invalid_date');
-  return date;
-}
+const capital = text => text.charAt(0).toUpperCase()+text.slice(1);
 
 export async function createMultiServicePlan(db,names){
   if(!Array.isArray(names)||names.length<2||names.length>6)throw new TypeError('invalid_services');
@@ -154,7 +165,7 @@ export async function commitMultiBooking(db,{chatId,clientName,professional,inte
     if(Number(permissions.rows[0]?.allowed)!==interval.parts.length)throw new TypeError('service_authorization_changed');
     const appt=await client.query(`INSERT INTO public.appointments
       (client_id,professional_id,service_id,start_time,end_time,status)
-      VALUES($1,$2,$3,$4,$5,'pending') RETURNING appointment_id`,
+      VALUES($1,$2,$3,$4,$5,'confirmed') RETURNING appointment_id`,
       [clientId,professional.id,interval.parts[0].id,interval.start,interval.end]);
     const id=Number(appt.rows[0].appointment_id);
     for(let i=0;i<interval.parts.length;i++){
@@ -164,98 +175,169 @@ export async function commitMultiBooking(db,{chatId,clientName,professional,inte
       [id,part.id,part.duration,i]);
     }
     const eventId='b'+id.toString(16).padStart(8,'0');
-    await enqueueCalendarJob(client,{operation:'create',eventId,calendarId:process.env.CALENDAR_ID,
-      payload:{appointmentId:id}});
+    const calendarId=professional.email||process.env.CALENDAR_ID;
+    await client.query(`INSERT INTO public.appointment_calendar(appointment_id,provider,event_id,calendar_id)
+      VALUES($1,'gcal',$2,$3)`,[id,eventId,calendarId]);
+    await enqueueCalendarJob(client,{operation:'create',eventId,calendarId,payload:{appointmentId:id}});
     await client.query('COMMIT');
     return id;
   }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}
   finally{client.release();}
 }
 
-export function createMultiBookingConversation({db,send,calendarClient,privacyText,parseDate=parseLocalAppointment,now=()=>Date.now()}){
+/** Nome gia' noto per quel numero: a chi torna non si richiede ogni volta. */
+export async function knownClientName(db,chatId){
+  const result=await db.query(`SELECT c.full_name FROM public.client_contacts k JOIN public.clients c USING(client_id)
+    WHERE k.type='whatsapp_chat' AND k.value=$1 LIMIT 1`,[chatId]);
+  const name=label(result.rows[0]?.full_name);
+  return name.split(/\s+/).length>=2?name:null;
+}
+
+/** `core`: getState, resetState, fetchSlots, refreshBookingsCache del nucleo conversazionale. */
+export function createMultiBookingConversation({db,send,calendarClient,core,now=()=>Date.now()}){
   const sessions=new Map();
-  const say=(id,message)=>send(id,message);
   const clear=id=>sessions.delete(id);
+  const names=state=>state.services.map(s=>s.name).join(' + ');
+
+  async function begin(chatId,services,text){
+    const plan=await createMultiServicePlan(db,services);
+    const professionals=await enabledProfessionals(db,plan);
+    core.resetState(chatId);
+    if(!professionals.length){
+      await send(chatId,`Non c'è una persona sola che faccia ${plan.map(s=>s.name).join(' e ')} insieme. `+
+        `Prenotali uno alla volta (scrivi *prenota*) oppure ${callUs()}.`);
+      return true;
+    }
+    const named=professionals.find(p=>folded(text).split(/[^\p{L}]+/u).includes(folded(p.full_name).split(' ')[0]));
+    const state={step:'day',updatedAt:now(),services:plan,professionals:named?[named]:professionals};
+    sessions.set(chatId,state);
+    return advance(chatId,state,text,{first:true});
+  }
+
+  /** Legge giorno, ora e fascia dal messaggio e chiede solo cio' che manca. */
+  async function advance(chatId,state,text,{first=false}={}){
+    const today=new Date(now());
+    const clash=findDateMismatch(text,today);
+    if(clash){
+      const show=d=>DateTime.fromJSDate(d).setLocale('it').toFormat('cccc d LLLL');
+      await send(chatId,`Il giorno e la data non coincidono: intendi ${show(clash.byDate)} o ${show(clash.byWeekday)}?`);
+      return true;
+    }
+    const day=parseUnifiedDate(text,today);
+    const time=parseTimeSmart(text)||parseHHMM(text);
+    const part=/\b(mattina|mattino|pomeriggio|sera)\b/i.exec(text)?.[1]?.toLowerCase().replace('mattino','mattina');
+    if(day){state.day=day;state.slots=null;}
+    if(!state.day){
+      state.step='day';state.time=time||state.time||null;state.part=part||null;
+      await send(chatId,first?`${names(state)}, ottimo. Che giorno preferisci?`:'Che giorno preferisci? (es. "domani", "venerdì", "23 ottobre")');
+      return true;
+    }
+    if(state.day.getTime()-now()>MAX_DAYS*864e5){
+      state.day=null;await send(chatId,'Per ora prendo appuntamenti fino a quattro mesi da oggi. Che altro giorno preferisci?');return true;
+    }
+    if(!state.slots)state.slots=await freeSlots(state);
+    const when=DateTime.fromJSDate(state.day).setLocale('it').toFormat('cccc d LLLL');
+    if(!state.slots.length){
+      state.day=null;state.slots=null;state.step='day';
+      await send(chatId,`${capital(when)} non c'è un blocco libero abbastanza lungo per ${names(state)}. Che altro giorno preferisci?`);
+      return true;
+    }
+    const wanted=time||state.time||null;state.time=null;
+    const slot=wanted&&state.slots.find(s=>s.time===wanted);
+    if(!slot){
+      state.step='time';
+      const inPart=filterSlotsByDaypart(state.slots,part||state.part);state.part=null;
+      const lead=wanted?`Alle ${wanted} non c'è posto per ${names(state)}.\n\n`:'';
+      await send(chatId,lead+buildAvailabilityCompactMessage(state.day,inPart.length?inPart:state.slots,{}));
+      return true;
+    }
+    state.chosen=slot;
+    state.name??=await knownClientName(db,chatId);
+    if(!state.name){state.step='name';await send(chatId,'Mi scrivi *nome e cognome* per la prenotazione?');return true;}
+    return recap(chatId,state);
+  }
+
+  /** Un orario per tutte le persone che sanno fare l'intero blocco. */
+  async function freeSlots(state){
+    const date=DateTime.fromJSDate(state.day).setZone('Europe/Rome').startOf('day').plus({hours:12});
+    const byTime=new Map();
+    for(const professional of state.professionals){
+      const {minutes}=await prepareMultiInterval(db,{services:state.services,professional,date});
+      const slots=await core.fetchSlots({service:null,day:state.day,duration:minutes,professional:professional.email,wantDetail:true});
+      for(const {time} of slots)if(!byTime.has(time))byTime.set(time,professional);
+    }
+    return [...byTime].map(([time,professional])=>({time,professional})).sort((a,b)=>a.time.localeCompare(b.time));
+  }
+  const startOf=state=>{
+    const [hour,minute]=state.chosen.time.split(':').map(Number);
+    return DateTime.fromObject({year:state.day.getFullYear(),month:state.day.getMonth()+1,day:state.day.getDate(),hour,minute},{zone:'Europe/Rome'});
+  };
+
+  async function recap(chatId,state){
+    const date=startOf(state);
+    const interval=await prepareMultiInterval(db,{services:state.services,professional:state.chosen.professional,date});
+    const total=state.services.every(s=>s.price!==null)?state.services.reduce((sum,s)=>sum+s.price,0):null;
+    state.step='confirm';
+    await send(chatId,['Riepilogo:',`*${names(state)}*${total?` • ${String(total).replace('.',',')}€`:''}`,
+      `*${date.setLocale('it').toFormat('cccc d LLLL')} alle ${state.chosen.time}* con ${state.chosen.professional.full_name} (circa ${interval.minutes} min)`,
+      `A nome di ${state.name}`,'','Confermi? Rispondi *sì*, oppure scrivi un altro giorno o orario.'].join('\n'));
+    return true;
+  }
+
+  async function save(chatId,state){
+    const date=startOf(state),professional=state.chosen.professional;
+    const interval=await prepareMultiInterval(db,{services:state.services,professional,date});
+    const taken=async()=>{state.slots=null;state.chosen=null;await send(chatId,"Mentre parlavamo quell'orario è stato preso.");return advance(chatId,state,'');};
+    if(!await verifyMultiAvailability(db,{professional,interval,date,calendar:await calendarClient()}))return taken();
+    try{await commitMultiBooking(db,{chatId,clientName:state.name,professional,interval});}
+    catch(error){if(error?.code==='23P01')return taken();throw error;}
+    clear(chatId);
+    await core.refreshBookingsCache().catch(()=>{});
+    const {address,notice}=salonProfile();
+    await send(chatId,['Prenotazione confermata.',`*${capital(date.setLocale('it').toFormat('cccc d LLLL'))} alle ${state.chosen.time} - ${names(state)} con ${professional.full_name}*`,
+      ...(address?[`Ci trovi in ${address}.`]:[]),...(notice?['',notice]:[]),'','Per spostarla o disdirla scrivimi quando vuoi.'].join('\n'));
+    return true;
+  }
+
   async function handle(chatId,input){
-    const text=label(input);const key=text.toLowerCase();
+    const text=label(input);
     let state=sessions.get(chatId);
     if(state&&now()-state.updatedAt>MAX_AGE){clear(chatId);state=null;}
-    const inferred=!state && !ENTRY.test(text) ? await mentionedBundle(db,text) : [];
-    if(ENTRY.test(text) || MULTI_REQUEST.test(text) || inferred.length>=2){
-      sessions.set(chatId,{step:'consent',updatedAt:now(),presetServices:inferred.length>=2?inferred:null});
-      await say(chatId,'Prenotazione con più trattamenti. Prima di procedere, leggi l’informativa:\n'+privacyText(chatId)+
-        '\n\nPer proseguire scrivi ACCETTO. Per uscire scrivi ANNULLA.');
-      return true;
-    }
-    if(!state)return false;
-    if(NO.test(key)){clear(chatId);await say(chatId,'Richiesta multipla annullata.');return true;}
-    state.updatedAt=now();
-    try{
-      if(state.step==='consent'){
-        if(key!=='accetto'){await say(chatId,'Per procedere scrivi ACCETTO o ANNULLA.');return true;}
-        if(state.presetServices){
-          state.services=await createMultiServicePlan(db,state.presetServices);
-          state.professionals=await enabledProfessionals(db,state.services);
-          if(!state.professionals.length){clear(chatId);await say(chatId,'Nessuna operatrice può eseguire tutti i trattamenti richiesti. Contatta il salone.');return true;}
-          state.step='professional';
-          await say(chatId,'Trattamenti riconosciuti: '+state.services.map(s=>s.name).join(' + ')+
-            '\nScegli l’operatrice rispondendo con il numero:\n'+state.professionals.map((v,i)=>`${i+1}) ${v.full_name}`).join('\n'));
-          return true;
-        }
-        state.step='services';await say(chatId,'Scrivi da 2 a 6 trattamenti, separati da virgola, con i nomi esatti del listino.');return true;
-      }
-      if(state.step==='services'){
-        const names=text.split(',').map(x=>x.trim()).filter(Boolean);
-        state.services=await createMultiServicePlan(db,names);
-        state.professionals=await enabledProfessionals(db,state.services);
-        if(!state.professionals.length){clear(chatId);await say(chatId,'Nessuna operatrice può eseguire tutti i trattamenti scelti. Contatta il salone.');return true;}
-        state.step='professional';await say(chatId,'Scegli l’operatrice rispondendo con il numero:\n'+
-          state.professionals.map((p,i)=>`${i+1}) ${p.full_name}`).join('\n'));return true;
-      }
-      if(state.step==='professional'){
-        const idx=Number(key)-1;
-        if(!Number.isInteger(idx)||idx<0||idx>=state.professionals.length){await say(chatId,'Indica un numero valido dell’elenco.');return true;}
-        state.professional=state.professionals[idx];state.step='date';
-        await say(chatId,'Scrivi data e ora desiderate nel formato GG/MM/AAAA HH:MM (es. 15/12/2026 14:30).');return true;
-      }
-      if(state.step==='date'){
-        state.date=await parseDate(text,{now:now()});
-        state.interval=await prepareMultiInterval(db,{services:state.services,professional:state.professional,date:state.date});
-        const available=await verifyMultiAvailability(db,{professional:state.professional,
-          interval:state.interval,date:state.date,calendar:await calendarClient()});
-        if(!available){await say(chatId,'Orario non disponibile o calendario non verificabile. Inserisci un’altra data e ora.');return true;}
-        state.step='name';await say(chatId,'L’orario risulta disponibile. Scrivi il nome e cognome da associare alla prenotazione.');return true;
-      }
-      if(state.step==='name'){
-        if(text.length<3||text.length>80||/[\r\n]/.test(text)){await say(chatId,'Inserisci un nome e cognome valido (3-80 caratteri).');return true;}
-        state.name=text;state.step='confirm';
-        await say(chatId,`Riepilogo: ${state.services.map(s=>s.name).join(' + ')}\n`+
-          `Operatrice: ${state.professional.full_name}\nQuando: ${state.date.toFormat('dd/MM/yyyy HH:mm')}\n`+
-          `Blocco agenda: ${state.interval.minutes} minuti (pause comprese).\n`+
-          'Scrivi CONFERMO per richiedere la prenotazione, oppure ANNULLA.');return true;
-      }
-      if(state.step==='confirm'){
-        if(!YES.test(key)){await say(chatId,'Scrivi CONFERMO oppure ANNULLA.');return true;}
-        state.step='saving';
-        const interval=await prepareMultiInterval(db,{services:state.services,professional:state.professional,date:state.date});
-        if(!await verifyMultiAvailability(db,{professional:state.professional,interval,date:state.date,calendar:await calendarClient()})){
-          state.step='date';await say(chatId,'Lo slot non è più disponibile. Scegli un’altra data e ora.');return true;
-        }
-        await commitMultiBooking(db,{chatId,clientName:state.name,professional:state.professional,interval});
-        clear(chatId);
-        await say(chatId,'Richiesta registrata nel salone. La sincronizzazione con Google Calendar è in corso; per la conferma definitiva contatta il salone.');
+    if(state&&(wantsHuman(text)||['cancel','move'].includes(detectAppointmentIntent(text,{inFlow:true})))){clear(chatId);return false;}
+    if(!state){
+      const step=core.getState(chatId)?.step||'collect';
+      if(!['collect','start','choose_service'].includes(step))return false;
+      if(ENTRY.test(text)){
+        sessions.set(chatId,{step:'services',updatedAt:now()});
+        await send(chatId,'Quali trattamenti vuoi fare insieme? Scrivili separati da una virgola.');
         return true;
       }
-      if(state.step==='saving')return true;
-    }catch(error){
-      if(state.step==='saving')state.step='date';
-      if(error?.code==='23P01'){state.step='date';await say(chatId,'Nel frattempo lo slot è stato occupato. Inserisci un’altra data e ora.');}
-      else if(error instanceof TypeError && state.step==='services')await say(chatId,'Trattamenti non riconosciuti. Inserisci da 2 a 6 nomi esatti separati da virgola.');
-      else if(error instanceof TypeError && state.step==='date')await say(chatId,'Data o durata non valida. Usa GG/MM/AAAA HH:MM entro i prossimi 90 giorni.');
-      else {clear(chatId);await say(chatId,'Non posso completare la richiesta in sicurezza. Contatta il salone.');}
-      return true;
+      if(detectAppointmentIntent(text))return false;
+      const bundle=await mentionedBundle(db,text);
+      return bundle.length>=2?begin(chatId,bundle.slice(0,6),text):false;
     }
-    return true;
+    if(STOP.test(text)){clear(chatId);await send(chatId,'Va bene, non ho prenotato nulla. Quando vuoi scrivi *prenota*.');return true;}
+    state.updatedAt=now();
+    if(state.step==='saving')return true;
+    if(state.step==='services'){
+      const chosen=await mentionedBundle(db,`${text},`);
+      if(chosen.length<2){await send(chatId,'Mi servono almeno due trattamenti del listino, per esempio "taglio, piega". Se ne vuoi uno solo scrivi *annulla* e poi *prenota*.');return true;}
+      return begin(chatId,chosen.slice(0,6),text);
+    }
+    if(state.step==='name'){
+      if(text.split(/\s+/).length<2||text.length>80||/[\r\n\d]/.test(text)){await send(chatId,'Mi servono *nome e cognome*, per esempio "Maria Rossi".');return true;}
+      state.name=text.replace(/^(?:mi chiamo|sono)\s+/i,'');
+      return recap(chatId,state);
+    }
+    if(state.step==='confirm'){
+      const changes=parseUnifiedDate(text,new Date(now()))||parseTimeSmart(text)||parseHHMM(text);
+      if(changes)return advance(chatId,state,text);
+      if(!YES.test(text)){await send(chatId,'Rispondi *sì* per confermare, scrivi un altro giorno o orario, oppure *annulla*.');return true;}
+      state.step='saving';
+      try{return await save(chatId,state);}
+      catch(error){state.step='confirm';throw error;}
+    }
+    return advance(chatId,state,text);
   }
   return {handle,cancel:clear};
 }

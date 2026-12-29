@@ -19,11 +19,11 @@ export function createModule(dependencies, shared) {
     getServiceDurationForPro,
     getState,
     getUserActiveBookingsAll,
-    isValidDate,
+    isSlotFreeOnCalendar,
     log,
     makeEvent,
     normalizeSlotsDetail,
-    parseDaySmart,
+    parseUnifiedDate,
     pending,
     phoneFromChatId,
     proNameByEmail,
@@ -35,346 +35,12 @@ export function createModule(dependencies, shared) {
     updateEventSafe,
   } = dependencies;
 
+/** Stesse regole della prenotazione, a mezzanotte come si aspetta il flusso di modifica. */
 function _editParseNewDate(raw) {
-  const original = String(raw ?? "");
-  const base = new Date();
-  base.setHours(0, 0, 0, 0);
-
-  const stripDiacritics = (s) =>
-    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
-  const normalize = (s) => {
-    let t = stripDiacritics(String(s ?? "").toLowerCase().trim());
-    t = t.replace(/[“”"']/g, "");
-    t = t.replace(/\s+/g, " ").trim();
-    // toglie punteggiatura ai bordi (così "domani?" funziona)
-    t = t.replace(/^[?!.,;:()\[\]{}<>]+/g, "").replace(/[?!.,;:()\[\]{}<>]+$/g, "").trim();
-    return t;
-  };
-
-  // Evita falsi positivi: un orario tipo "12.30" non è una data
-  const __n0 = normalize(original);
-  if (/^(?:alle\s*)?(?:[01]?\d|2[0-3])\s*[:.]\s*[0-5]\d\s*\??\s*$/i.test(__n0)) return null;
-
-  let txt = normalize(original);
-
-  // Evita falsi positivi: un orario tipo "alle 12.30" / "dalle 15:30" non è una data durante le modifiche
-  txt = txt.replace(/\b(?:alle|ore|h|dalle)\s*([01]?\d|2[0-3])\s*[.:,]\s*([0-5]\d)\b/gi, " ");
-
-  const isValidDate = (d, y, m, day) =>
-    d instanceof Date &&
-    !Number.isNaN(d.getTime()) &&
-    d.getFullYear() === y &&
-    d.getMonth() === m &&
-    d.getDate() === day;
-
-  const makeDate = (y, m, day) => {
-    const d = new Date(y, m, day, 0, 0, 0, 0);
-    return isValidDate(d, y, m, day) ? d : null;
-  };
-
-  const normalizeYear = (yy) => {
-    if (yy == null) return null;
-    const n = parseInt(String(yy), 10);
-    if (Number.isNaN(n)) return null;
-    if (n < 100) return 2000 + n; // 25 -> 2025
-    return n;
-  };
-
-  const rollFutureIfMissingYear = (d) => {
-    if (d && d < base) d.setFullYear(d.getFullYear() + 1);
-    return d;
-  };
-
-  const addDays = (n) => {
-    const d = new Date(base);
-    d.setDate(d.getDate() + n);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  };
-
-  const wordToNumber = (w) => {
-    const map = {
-      un: 1,
-      uno: 1,
-      una: 1,
-      due: 2,
-      tre: 3,
-      quattro: 4,
-      cinque: 5,
-      sei: 6,
-      sette: 7,
-      otto: 8,
-      nove: 9,
-      dieci: 10,
-      undici: 11,
-      dodici: 12,
-      tredici: 13,
-      quattordici: 14,
-      quindici: 15,
-      sedici: 16,
-      diciassette: 17,
-      diciotto: 18,
-      diciannove: 19,
-      venti: 20,
-      ventuno: 21,
-      ventidue: 22,
-      ventitre: 23,
-      ventiquattro: 24,
-      venticinque: 25,
-      ventisei: 26,
-      ventisette: 27,
-      ventotto: 28,
-      ventinove: 29,
-      trenta: 30,
-      trentuno: 31
-    };
-    if (w == null) return null;
-    const s = String(w).toLowerCase().trim();
-    if (/^\d+$/.test(s)) return parseInt(s, 10);
-    return map[s] ?? null;
-  };
-
-  const monthMap = {
-    gennaio: 0,
-    gen: 0,
-    febbraio: 1,
-    feb: 1,
-    marzo: 2,
-    mar: 2,
-    aprile: 3,
-    apr: 3,
-    maggio: 4,
-    mag: 4,
-    giugno: 5,
-    giu: 5,
-    luglio: 6,
-    lug: 6,
-    agosto: 7,
-    ago: 7,
-    settembre: 8,
-    set: 8,
-    sett: 8,
-    ottobre: 9,
-    ott: 9,
-    novembre: 10,
-    nov: 10,
-    dicembre: 11,
-    dic: 11
-  };
-
-  const weekdayMap = {
-    lunedi: 1,
-    lun: 1,
-    martedi: 2,
-    mar: 2,
-    mercoledi: 3,
-    mer: 3,
-    giovedi: 4,
-    gio: 4,
-    venerdi: 5,
-    ven: 5,
-    sabato: 6,
-    sab: 6,
-    domenica: 0,
-    dom: 0
-  };
-
-  const nextWeekday = (targetDow, addNextWeek) => {
-    const d = new Date(base);
-    const current = d.getDay();
-    let diff = (targetDow - current + 7) % 7;
-    if (diff === 0) diff = 7; // prossima occorrenza, non "oggi"
-    if (addNextWeek) diff += 7; // "<giorno> prossimo" => settimana successiva
-    d.setDate(d.getDate() + diff);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  };
-
-  // --- Relativi (anche dentro frasi tipo "domani?" / "domani pomeriggio") ---
-  if (/\boggi\b/.test(txt)) return new Date(base);
-
-  if (/\bdopodomani\b/.test(txt)) return addDays(2);
-
-  if (/\bdomani\b/.test(txt)) return addDays(1);
-
-  // "tra/fra X giorni|settimane|mesi|anni" (X numero o parola)
-  {
-    const rel = txt.match(/\b(tra|fra)\s+([a-z0-9]+)\s*(giorno|giorni|g|gg|settimana|settimane|sett|mese|mesi|anno|anni)\b/);
-    if (rel) {
-      const n = wordToNumber(rel[2]);
-      const unit = rel[3];
-      if (n != null && n >= 0) {
-        const d = new Date(base);
-        if (unit === "giorno" || unit === "giorni" || unit === "g" || unit === "gg") {
-          d.setDate(d.getDate() + n);
-          d.setHours(0, 0, 0, 0);
-          return d;
-        }
-        if (unit === "settimana" || unit === "settimane" || unit === "sett") {
-          d.setDate(d.getDate() + n * 7);
-          d.setHours(0, 0, 0, 0);
-          return d;
-        }
-        if (unit === "mese" || unit === "mesi") {
-          d.setMonth(d.getMonth() + n);
-          d.setHours(0, 0, 0, 0);
-          return d;
-        }
-        if (unit === "anno" || unit === "anni") {
-          d.setFullYear(d.getFullYear() + n);
-          d.setHours(0, 0, 0, 0);
-          return d;
-        }
-      }
-    }
-  }
-
-  // --- Giorni della settimana: "lunedi", "lunedi prossimo", "venerdi settimana prossima" ---
-  {
-    const w = txt.match(/\b(lunedi|lun|martedi|mar|mercoledi|mer|giovedi|gio|venerdi|ven|sabato|sab|domenica|dom)\b/);
-    if (w) {
-      const key = w[1];
-
-      const keyRe = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const isWeekdayProssimo =
-        new RegExp(`\\b${keyRe}\\s+prossim[oa]\\b|\\bprossim[oa]\\s+${keyRe}\\b`).test(txt);
-
-      const hasWeekQualifier = /\b(settimana prossima|della prossima settimana)\b/.test(txt);
-
-      // Regola: calcola il prossimo <giorno> e poi +7 giorni
-      return nextWeekday(weekdayMap[key], hasWeekQualifier || isWeekdayProssimo);
-    }
-  }
-
-  // --- Date numeriche: ISO (YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD) dentro la frase ---
-  {
-    const iso = txt.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
-    if (iso) {
-      const y = parseInt(iso[1], 10);
-      const m = parseInt(iso[2], 10) - 1;
-      const day = parseInt(iso[3], 10);
-      const d = makeDate(y, m, day);
-      if (d) return d;
-    }
-  }
-
-  // --- Date numeriche: D/M(/Y) con / - . anche dentro la frase (gestisce swap se mese>12) ---
-  {
-    const dmy = txt.match(/\b(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/);
-    if (dmy) {
-      let a = parseInt(dmy[1], 10);
-      let b = parseInt(dmy[2], 10);
-      const yOpt = normalizeYear(dmy[3]) ?? base.getFullYear();
-
-      // Italia: preferenza D/M. Se mese invalido ma l'altro senso è valido, swappa.
-      let dd = a,
-        mm = b - 1;
-      let d = makeDate(yOpt, mm, dd);
-
-      if (!d) {
-        // prova swap (M/D) se sembra plausibile
-        dd = b;
-        mm = a - 1;
-        d = makeDate(yOpt, mm, dd);
-      }
-
-      if (d) {
-        if (dmy[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-  }
-
-  // --- Date con spazi: "15 12 2025" / "15 12" ---
-  {
-    const spaced = txt.match(/\b(\d{1,2})\s+(\d{1,2})(?:\s+(\d{2,4}))?\b/);
-    if (spaced) {
-      const a = parseInt(spaced[1], 10);
-      const b = parseInt(spaced[2], 10);
-      const yOpt = normalizeYear(spaced[3]) ?? base.getFullYear();
-
-      // evita collisioni con orari tipo "alle 15 30" (non perfetto ma riduce falsi positivi)
-      if (!/\balle\b|\bdalle\b|\bore\b/.test(txt)) {
-        let d = makeDate(yOpt, b - 1, a);
-        if (!d) d = makeDate(yOpt, a - 1, b); // swap se necessario
-        if (d) {
-          if (spaced[3] == null) d = rollFutureIfMissingYear(d);
-          return d;
-        }
-      }
-    }
-  }
-
-  // --- "15 dicembre" / "15 dic 2025" / "dicembre 15" ---
-  {
-    const monthKeys = Object.keys(monthMap).sort((a, b) => b.length - a.length).join("|");
-
-    // giorno + mese (+ anno)
-    const dm = txt.match(new RegExp(`\\b(\\d{1,2})(?:\\s*(?:°|º))?\\s*(?:di\\s*)?(${monthKeys})\\b(?:\\s+(\\d{2,4}))?`, "i"));
-    if (dm) {
-      const day = parseInt(dm[1], 10);
-      const mKey = dm[2].toLowerCase();
-      const mm = monthMap[mKey];
-      const yOpt = normalizeYear(dm[3]) ?? base.getFullYear();
-      let d = makeDate(yOpt, mm, day);
-      if (d) {
-        if (dm[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-
-    // mese + giorno (+ anno)
-    const md = txt.match(new RegExp(`\\b(${monthKeys})\\s+(\\d{1,2})(?:\\s*(?:°|º))?\\b(?:\\s+(\\d{2,4}))?`, "i"));
-    if (md) {
-      const mKey = md[1].toLowerCase();
-      const day = parseInt(md[2], 10);
-      const mm = monthMap[mKey];
-      const yOpt = normalizeYear(md[3]) ?? base.getFullYear();
-      let d = makeDate(yOpt, mm, day);
-      if (d) {
-        if (md[3] == null) d = rollFutureIfMissingYear(d);
-        return d;
-      }
-    }
-  }
-
-  // --- Solo giorno: "15" / "il 15" (mese corrente se futuro, altrimenti mese prossimo) ---
-  {
-    const onlyDay = txt.match(/^(?:il\s+)?(\d{1,2})(?:\s*(?:°|º))?$/);
-    if (onlyDay) {
-      const day = parseInt(onlyDay[1], 10);
-      let y = base.getFullYear();
-      let m = base.getMonth();
-
-      let d = makeDate(y, m, day);
-      if (!d) return null;
-
-      if (d < base) {
-        m += 1;
-        if (m > 11) {
-          m = 0;
-          y += 1;
-        }
-        d = makeDate(y, m, day);
-        if (!d) return null;
-      }
-      return d;
-    }
-  }
-
-  // --- Fallback: parser esterno se presente ---
-  if (typeof parseDaySmart === "function") {
-    const d = parseDaySmart(original, {
-      baseDate: base
-    });
-    if (d && !Number.isNaN(d.getTime())) {
-      d.setHours(0, 0, 0, 0);
-      return d;
-    }
-  }
-
-  return null;
+  const day = parseUnifiedDate(raw);
+  if (!day) return null;
+  day.setHours(0, 0, 0, 0);
+  return day;
 }
 
 async function startEditDate(client, chatId) {
@@ -426,6 +92,9 @@ async function startEditDate(client, chatId) {
 
 function _editDuration(booking) {
   if (!booking) return 30;
+
+  // Piu' trattamenti insieme: vale il blocco intero gia' prenotato.
+  if (Number(booking.serviceCount) > 1 && Number(booking.durationMin) > 0) return Number(booking.durationMin);
 
   const svc = booking.service || booking.serviceName;
   const proEmail = booking.professionalEmail;
@@ -552,22 +221,6 @@ function _toISO(dateLike) {
     d.toISOString();
 }
 
-async function _editFetchTimes({
-  service,
-  day,
-  duration,
-  professionalEmail
-}) {
-  const list = await fetchSlots({
-    service,
-    day,
-    duration,
-    professional: professionalEmail || null,
-  });
-  const arr = Array.isArray(list) ? list.slice() : [];
-  return arr.sort(compareHHMM);
-}
-
 function _editComputeNewNotes(oldNotes, newName) {
   const base = String(oldNotes || "").trim();
   if (!newName) return base || "";
@@ -621,19 +274,12 @@ async function _editApplyUpdate({
   if (newName) patch.customerName = newName;
   if (typeof nextNotes !== "undefined") patch.notes = nextNotes;
 
-  // Sempre: tracciamo aggiornamento e manteniamo coerenza dei campi orari
-  patch.updatedAt = new Date().toISOString();
-  if (newStartISO) {
-    const sMs = Date.parse(nextStartISO);
-    if (Number.isFinite(sMs)) {
-      patch.startMs = sMs;
-      const eMs = sMs + (Number(nextDuration) || 0) * 60_000;
-      if (Number.isFinite(eMs) && eMs > sMs) {
-        patch.endMs = eMs;
-        patch.endTime = new Date(eMs).toISOString();
-      }
-    }
-  }
+  // La fine la calcola PostgreSQL dalla durata, nella stessa transazione.
+  if (newStartISO || newProEmail) patch.durationMin = nextDuration;
+
+  const calendarId = booking.calendarId || process.env.CALENDAR_ID;
+  const targetCalendarId = newProEmail && calendarId === booking.professionalEmail ? newProEmail : calendarId;
+  if (targetCalendarId !== calendarId) patch.calendarId = targetCalendarId;
 
   // Never delete the old Calendar event before the replacement and database
   // commit have succeeded: that ordering could silently lose an appointment.
@@ -644,9 +290,18 @@ async function _editApplyUpdate({
   }
 
   // --- CASO 2: cambio pro/nome (e/o start se updateEventSafe lo supporta) -> patch sullo stesso eventId ---
+  if (newStartISO || newProEmail) {
+    const pro = __dbAllPros().find((p) => String(p.email).toLowerCase() === String(nextProEmail).toLowerCase());
+    const end = Date.parse(nextStartISO) + nextDuration * 60_000;
+    if (!pro?.professional_id || !(await isSlotFreeOnCalendar({ professionalId: Number(pro.professional_id),
+      appointmentId: booking.appointmentId || null, start: nextStartISO, end }))) return false;
+  }
+
   const ok = await updateEventSafe({
     eventId: booking.eventId,
-    serviceName: booking.service,
+    calendarId,
+    moveToCalendarId: targetCalendarId,
+    serviceName: booking.serviceLabel || booking.service,
     professionalEmail: nextProEmail,
     professionalName: nextProName,
     clientPhone: booking.clientPhone,
@@ -691,7 +346,9 @@ async function _editApplyUpdate({
     // to the last persisted booking. A failed compensation needs manual review.
     const reverted = await updateEventSafe({
       eventId: booking.eventId,
-      serviceName: booking.service,
+      calendarId: targetCalendarId,
+      moveToCalendarId: calendarId,
+      serviceName: booking.serviceLabel || booking.service,
       professionalEmail: booking.professionalEmail,
       professionalName: booking.professionalName,
       clientPhone: booking.clientPhone,
@@ -762,6 +419,7 @@ async function startEditTime(client, chatId) {
         duration,
         professional: pro,
         wantDetail: true,
+        ignoreBooking: booking,
       })
     );
 
@@ -901,13 +559,13 @@ function _fmtBookingLine(booking) {
   const hh = ok ? String(when.getHours()).padStart(2, "0") : "--";
   const mi = ok ? String(when.getMinutes()).padStart(2, "0") : "--";
 
-  const service = booking.service || booking.serviceName || "Trattamento";
+  const service = booking.serviceLabel || booking.service || booking.serviceName || "Trattamento";
   const pro = booking.professionalName || proNameByEmail(booking.professionalEmail) || "";
   const proTxt = pro ? ` con ${pro}` : "";
 
   const customer =
     (booking.customerName || booking.clientName || "").toString().trim();
-  const customerTxt = customer ? `.\n*Prenotato per : ${customer}` : "";
+  const customerTxt = customer ? ` (per ${customer})` : "";
 
   return `${dayLabel} alle ${hh}:${mi} - ${service}${proTxt}${customerTxt}`.trim();
 }
@@ -915,20 +573,19 @@ function _fmtBookingLine(booking) {
 function showEditMenu(booking) {
   const line = _fmtBookingLine(booking);
 
-  return ` Prenotazione selezionata:
- *${line}*
+  return `Il tuo appuntamento:
+*${line}*
 
- Cosa vuoi fare?
-1)  Cambia data
-2)  Cambia orario
-3)  Cambia professionista
-4)  Cambia nome
-5)  Modifica un'altra prenotazione
-0)  Cancella prenotazione
-6)  Esci
+Cosa vuoi fare?
+1) Cambia giorno
+2) Cambia orario
+3) Cambia professionista
+4) Cambia nome
+5) Scegli un altro appuntamento
+0) Disdici
+6) Esci
 
-Scegli un numero dall'elenco tra 0 e 6
-(0-6)`;
+Rispondi con un numero.`;
 }
 
 function renderEditBookingList(bookings) {
@@ -969,9 +626,9 @@ async function startEditChooseBooking(
   return reply(
     client,
     chatId,
-    `Quale prenotazione vuoi modificare?\n\n${list}\n\n(1-${len})\nTip: puoi anche scrivere il trattamento (es. "ceretta") o la data (es. "30 dicembre").\nComandi: annulla`
+    `Quale appuntamento vuoi ${nextStep === 'edit_cancel_confirm' ? 'disdire' : 'modificare'}?\n\n${list}\n\nRispondi con il numero, il trattamento o la data.`
   );
 }
 
-  return { _editParseNewDate, startEditDate, _editDuration, _editListProNamesForService, _editDayFromBooking, _editSnapshotStateFromBooking, _editFormatTimeList, renderSlotsList, _toISO, _editFetchTimes, _editComputeNewNotes, _editApplyUpdate, startEditTime, startEditProfessional, startEditName, _fmtBookingLine, showEditMenu, renderEditBookingList, startEditChooseBooking };
+  return { _editParseNewDate, startEditDate, _editDuration, _editListProNamesForService, _editDayFromBooking, _editSnapshotStateFromBooking, _editFormatTimeList, renderSlotsList, _toISO, _editComputeNewNotes, _editApplyUpdate, startEditTime, startEditProfessional, startEditName, _fmtBookingLine, showEditMenu, renderEditBookingList, startEditChooseBooking };
 }
