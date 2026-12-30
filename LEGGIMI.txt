@@ -1,4 +1,4 @@
-SYNK 1.3.0
+SYNK 1.4.0
 ==========
 
 PRIMA DI TUTTO: leggi PRIMO_AVVIO.txt per la guida rapida di installazione.
@@ -12,9 +12,10 @@ DIRITTI D'USO E ATTIVAZIONE
   - Per la licenza: oakvx7@gmail.com
 
 USO QUOTIDIANO
-  1) Accendi il PC e accedi a Windows. Il tecnico deve aver attivato
-     l'avvio automatico di Docker Desktop (non parte prima del login).
-  2) Apri AVVIA_SYNK.bat, effettua il login alla dashboard.
+  1) Accendi il PC e accedi a Windows. Con l'accensione automatica synk parte
+     da solo e resta in sottofondo.
+  2) Apri synk dall'icona sul desktop, oppure con AVVIA_SYNK.bat, ed entra
+     nella dashboard. Se synk e' spento lo accende lui.
   3) L'Agenda e' la prima pagina: una colonna per persona. Tocca uno spazio
      vuoto per segnare qualcuno, tocca un foglietto per spostarlo o disdirlo.
      Bianco: confermato. Giallo: aspetta un tuo si'. Rosso: appena arrivato.
@@ -30,27 +31,46 @@ USO QUOTIDIANO
   6) Servizi, prezzi, persone, giorni liberi, orari e ferie: in Attivita.
      Per approvare tu ogni prenotazione: Impostazioni, "chiedi a me".
      Le feste nazionali sono gia' chiuse; se lavori, togli quel giorno.
-  7) Se compare l'avviso "agenda sospesa" dopo un ripristino, chiama il
+  7) Siete in piu' di uno? Vedi SQUADRA E TELEFONI qui sotto.
+  8) Se compare l'avviso "agenda sospesa" dopo un ripristino, chiama il
      tecnico: NON tentare di forzare prenotazioni o job Calendar.
   PC spento: i messaggi arrivati nel frattempo e ancora da leggere vengono
   ripresi alla riaccensione, fino a due giorni prima.
 
+SQUADRA E TELEFONI
+  - Ognuno vede la sua agenda dal suo telefono, segna e sposta i suoi
+    appuntamenti e riceve su WhatsApp gli avvisi che riguardano il suo ruolo.
+  - Ruoli, in Attivita, Squadra: operatore vede la sua agenda; banco vede
+    l'agenda di tutti; titolare vede tutto e riceve anche i problemi tecnici.
+  - Per cominciare: INSTALLA_SYNK.bat, "Apri ai telefoni", e rispondi Si' a
+    Windows. Poi nella dashboard premi "Collega" accanto alla persona: un
+    codice per il Wi-Fi, uno personale che vale 10 minuti e una volta sola.
+  - Dal telefono non si vedono messaggi dei clienti, impostazioni e backup.
+  - Telefono perso, o una persona che va via: "Scollega" nella sua scheda.
+  - Funziona solo sul Wi-Fi dell'attivita e con il PC acceso. Il collegamento
+    non e' cifrato: usa un Wi-Fi con password, non quello dei clienti.
+  - Se i telefoni non entrano piu': INSTALLA_SYNK.bat, "Ricontrolla la rete".
+    Il router puo' aver cambiato indirizzo al PC: fagli riservare sempre lo
+    stesso, poi ricollega i telefoni. Se Windows dice "rete pubblica", nelle
+    proprieta' della rete scegli "Rete privata", solo per quella vostra.
+  - Se Docker Desktop chiede di passare dal firewall, consenti solo le reti
+    private: un blocco generale ferma anche i telefoni.
+
 PER IL TECNICO (PRIMA INSTALLAZIONE)
   - Windows + Docker Desktop con WSL2; installa Docker e abilita l'avvio
-    quando l'utente accede a Windows. Non esporre porte su LAN/Internet.
+    quando l'utente accede a Windows. Non esporre porte a mano: l'unica
+    che si apre sulla rete locale e' quella dei telefoni, dalla guida.
   - Estrai TUTTO lo ZIP in una cartella locale fissa, non condivisa o cloud.
     Non avviare i file dentro lo ZIP. Node/PHP sono nei container, non servono
     sul PC. Guida completa: deploy/PRIMI_PASSI.md.
-  - Avvia INSTALLA_SYNK.bat e premi Invio: wizard per nome, team,
-    servizi e orari, senza JSON manuali. Importa i tre file originali:
+  - Avvia INSTALLA_SYNK.bat: la guida nel browser chiede nome, squadra,
+    servizi e orari. I tre file originali si trascinano nella pagina:
       license.txt, license-public.pem, google-service-account.json
-    Puoi trascinarli nella console o incollare il PERCORSO, non il contenuto.
-    Fornisci APP_HWID della tua attivazione e ID del calendario Google.
+    Servono anche APP_HWID della tua attivazione e ID del calendario Google.
   - Condividi ogni calendario operativo con il service account. Il doctor
     offline controlla forma, firma/HWID e chiavi, non la condivisione Google.
-  - La password dashboard appare mascherata in una finestra locale: copia e
-    rivelazione solo su clic. Non viene stampata o rigenerata. La chiusura non
-    cancella la cronologia appunti/cloud Windows. Usa un gestore password.
+  - La password della dashboard si sceglie nella guida e si rivede da li' con
+    "Fammela vedere". Usa un gestore password.
   - Segui Primi passi in Impostazioni: database, attivazione, catalogo,
     WhatsApp, Calendar e backup. Anche 6/6 non attestano il collaudo reale.
   - Verifica creazione, spostamento, annullamento e sync entrante Calendar.
@@ -62,18 +82,20 @@ PER IL TECNICO (PRIMA INSTALLAZIONE)
   - Crittografia del PC (BitLocker) consigliata; imposta una password Windows.
 
 DUE MODULI PRINCIPALI: INSTALLA_SYNK.bat e AVVIA_SYNK.bat
-  - INSTALLA_SYNK.bat apre il menu per installazione e strumenti locali.
-  - AVVIA_SYNK.bat avvia i servizi gia installati e la dashboard.
+  - INSTALLA_SYNK.bat apre la guida nel browser: installazione, accendi e
+    spegni, telefoni, controllo, password.
+  - AVVIA_SYNK.bat, come l'icona sul desktop, accende synk e apre la dashboard.
   - Altri BAT con suffisso TECNICO servono solo per manutenzione.
 
-MENU INSTALLA_SYNK - GLI STESSI STRUMENTI IN UN PUNTO
+CONSOLE PER TECNICI: INSTALLA_SYNK.bat tecnico
+  Apri la cartella di synk, scrivilo nella barra dell'indirizzo, premi Invio.
   1 Installa/riprendi; 2 Avvia; 3 Diagnostica offline; 4 Finestra password;
   5 Report assistenza LOCALE; 6 Attiva autostart con conferma; 7 Disattivalo;
   8 Rifai configurazione iniziale; 9 Correggi file privato iniziale; 0 Esci.
   - 8 e 9 funzionano SOLO prima del primo import: conferma e backup privato.
     In 9 la verifica fallita ripristina l'originale; nessun servizio avviato.
     Per rinnovi/rotazioni dopo l'import serve il tecnico.
-  - L'autostart e' facoltativo e NON viene abilitato dall'installazione:
+  - L'autostart si sceglie nella guida, o qui con conferma:
     collegamento per l'utente, dopo login, non servizio e non a PC spento.
     Non salva la password Windows; non apre il browser. Prima di spostare
     la cartella, disattivalo dalla vecchia copia.
@@ -81,7 +103,7 @@ MENU INSTALLA_SYNK - GLI STESSI STRUMENTI IN UN PUNTO
     e piattaforma. Non copia log grezzi, chat, contatti, QR, HWID o credenziali.
     Non viene caricato/inviato: rileggilo prima di condividerlo. Non inviare
     .env, secrets/, sessioni, dump o runtime/private-file-backups/.
-  - AVVIA_SYNK.bat e' l'UNICO launcher giornaliero, senza build/pull.
+  - AVVIA_SYNK.bat non scarica e non ricompila niente.
 
 PASSAGGIO DA OPENWA (SOLO TECNICO)
   - La versione usa whatsapp-web.js 1.34.7 (Apache-2.0), non OpenWA.

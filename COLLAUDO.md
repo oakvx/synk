@@ -1,9 +1,21 @@
-# synk 1.3.0 - protocollo di collaudo (non ancora eseguito su Windows reale)
+# synk 1.4.0 - protocollo di collaudo (non ancora eseguito su Windows reale)
 
 I test automatici provano bot, agenda e dashboard contro PostgreSQL vero, con Google e WhatsApp
 simulati. Non attestano il collaudo reale, che resta tutto da fare con questa lista.
 **La firma di questa checklist richiede un PC di prova con i calendari e la sessione
 WhatsApp del salone.** Non usare dati reali prima di completarla.
+
+## Novità 1.4 (obbligatorio)
+- [ ] Doppio clic su INSTALLA_SYNK: si apre la guida nel browser, senza finestre nere che restano. Provare Edge e Chrome, e una cartella con spazi e accenti.
+- [ ] Otto passi fino in fondo su un PC pulito, chiudendo la pagina a metà e riprendendo. File sbagliato, Docker spento, Internet staccato: la guida dice cosa fare.
+- [ ] Icona sul desktop e accensione automatica: dopo un riavvio synk è acceso e non si vede nessuna finestra.
+- [ ] "Apri ai telefoni": rispondere No al permesso di Windows non cambia nulla; con Sì l'ingresso si apre. Controllare le due regole "synk" nel firewall.
+- [ ] Android e iPhone veri: QR del Wi-Fi, QR personale, codice scritto a mano. Un QR già usato o vecchio non entra.
+- [ ] Ogni ruolo vede il suo: operatore solo la sua agenda e niente numeri interi; banco tutta. Segnare, spostare e disdire dal telefono arriva su Google e in dashboard.
+- [ ] Avvisi su WhatsApp: verifica del numero, un avviso per ruolo, nessuno di notte, "Spegni gli avvisi" funziona.
+- [ ] "Scollega", persona tolta, PC spento, cambio di indirizzo del PC, rete pubblica: il telefono e la guida spiegano cosa è successo.
+- [ ] Da un telefono sul Wi-Fi: la dashboard (porta 8080) e il bot (porta 3000) non rispondono.
+- [ ] Aggiornare una 1.3.0 con dati di prova alla 1.4.0: agenda intatta, telefoni chiusi, squadra già compilata.
 
 ## Novità 1.3 (obbligatorio)
 - [ ] Accesso alla dashboard da Chrome ed Edge sul PC dell'attività.
@@ -30,13 +42,13 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 
 ## Installazione e sicurezza
 - [ ] Docker Desktop/WSL2 si avvia dopo login Windows; i container tornano attivi senza interventi.
-- [ ] `localhost:8080` è accessibile solo dal PC del salone; login, logout e tentativi falliti sono testati.
+- [ ] `localhost:8080` è accessibile solo dal PC dell'attività; login, logout e tentativi falliti sono testati.
 - [ ] Licenza, credenziali Calendar e password restano in `secrets/`, `.env` e `runtime/`, fuori dal pacchetto.
 - [ ] Verificare importazione iniziale di `setup/config.json` e modifiche da dashboard.
 
 ## Percorso guidato plug-and-play (obbligatorio sul PC destinatario)
 - [ ] Estrarre tutto lo ZIP e usare una cartella locale fissa, non condivisa/cloud; provare percorsi con spazi e caratteri italiani.
-- [ ] INSTALLA_SYNK + Invio: team, servizi, orari e tre file privati senza modificare JSON o installare Node/PHP sul PC.
+- [ ] INSTALLA_SYNK.bat tecnico + Invio: team, servizi, orari e tre file privati senza modificare JSON o installare Node/PHP sul PC.
 - [ ] Docker assente/spento/lento, contesto remoto e motore Windows producono un'indicazione utile, non un deploy su un host diverso.
 - [ ] File/licenza/HWID errati bloccano prima di migrazioni/QR; nessun contenuto sensibile nei messaggi di errore.
 - [ ] Annullare e riprendere: niente sovrascritture di credenziali o password PostgreSQL esistenti.
@@ -44,7 +56,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Dopo import, opzioni 8/9 bloccate; modificare catalogo/orari in dashboard, non reimportare il template.
 - [ ] Finestra password interattiva: mascherata, rivelazione/copia esplicite, nessuna stampa/rotazione; verificare appunti senza cancellare altri contenuti. Cronologia/cloud Windows da gestire separatamente.
 - [ ] Primi passi mostra sei controlli aggiornati, errori non lasciano vecchi verdi e la manutenzione prevale; completamento non chiamato certificazione.
-- [ ] Attivare autostart con consenso, fare logout/login e riavvio reale: niente browser, nessuna password Windows salvata. Disattivare solo il link di questa cartella; non modificare Startup altrui.
+- [ ] Attivare l'accensione automatica, fare logout/login e riavvio reale: niente browser, nessuna password Windows salvata. Disattivare solo il link di questa cartella; non modificare Startup altrui.
 - [ ] AVVIA_SYNK funzionano senza build/pull con immagini già presenti; immagini mancanti rimandano all'installazione.
 - [ ] Seconda cartella sullo stesso progetto non sostituisce container della prima.
 - [ ] Report assistenza locale: nessun upload, solo campi consentiti, niente chat/nomi/numeri, QR, credenziali/HWID o log. Runtime assente resta sconosciuto.

@@ -6,7 +6,7 @@
 
 Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su foglietti. synk risponde al cliente, trova un orario davvero libero, lo mette in agenda e su Google Calendar. Va bene per un'officina, un barbiere, uno studio, chi dà ripetizioni: servizi, persone e orari li decidi tu. Gira su un computer dell'attività, i dati restano lì.
 
-<img alt="Release" src="https://img.shields.io/badge/release-1.3.0-ee4b2b?style=flat-square&labelColor=000">
+<img alt="Release" src="https://img.shields.io/badge/release-1.4.0-ee4b2b?style=flat-square&labelColor=000">
 <img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-0b5c4b?style=flat-square&labelColor=000">
@@ -27,6 +27,7 @@ Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su fogliet
 - **I foglietti:** bianco è confermato, giallo aspetta un tuo sì, rosso è appena arrivato.
 - **Lo spillone** si riempie con i lavori finiti.
 - **Il bot** capisce «sabato mattina», «alle 4», «taglio e piega», «devo spostare», «avete posto oggi?». Se chiedono di una persona si ferma e ti avvisa.
+- **Ognuno ha la sua agenda sul telefono.** Inquadra un codice, entra dal Wi‑Fi dell'attività e vede i suoi appuntamenti. Gli avvisi su WhatsApp seguono il ruolo.
 - **Decidi tu:** puoi far passare da te ogni prenotazione, e quando sposti o disdici synk può avvisare il cliente.
 
 | Conversazioni | Versione scura |
@@ -41,19 +42,19 @@ Per chi ha la licenza. Su Windows, la prima volta con un WhatsApp e un calendari
 
 **Prima di partire ti servono:**
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) acceso, con WSL2
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), con WSL2
 - `license.txt` e `license-public.pem`, che ricevi da me con la licenza, più l'HWID associato
 - `google-service-account.json`, con il calendario di prova condiviso con quell'account e l'ID del calendario
 
 **Poi:**
 
 1. Scarica lo ZIP `synk-…` da [Releases](https://github.com/oakvx/synk/releases) ed estrailo **tutto** in una cartella fissa, fuori da OneDrive.
-2. Apri `INSTALLA_SYNK.bat` e premi Invio. Ti chiede attività, persone, servizi e orari, poi il percorso dei tre file.
-3. Entra in <http://127.0.0.1:8080/> con la password che trovi nella finestra delle credenziali.
-4. Vai in **Impostazioni → Primi passi** e collega WhatsApp con il QR.
+2. Doppio clic su `INSTALLA_SYNK.bat`: la guida si apre nel browser e ti accompagna in otto passi. I tre file li trascini nella pagina.
+3. Alla fine si apre <http://127.0.0.1:8080/>: entra con la password che hai scelto e collega WhatsApp con il QR.
+4. Siete in più di uno? Riapri la guida, premi **Apri ai telefoni**, poi **Collega** accanto a ogni persona.
 5. Da un altro telefono scrivi «avete posto domani mattina?» e guarda il foglietto arrivare in agenda.
 
-Dal giorno dopo basta `AVVIA_SYNK.bat`. Se qualcosa non va, riapri `INSTALLA_SYNK.bat` e scegli **3**, la diagnostica.
+synk lavora in sottofondo, senza finestre aperte. Dal giorno dopo basta l'icona sul desktop, o `AVVIA_SYNK.bat`. Se qualcosa non va, riapri `INSTALLA_SYNK.bat` e premi **Controlla che sia tutto a posto**.
 
 Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
 
@@ -67,6 +68,7 @@ Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
 - [Modello dati e invarianti](#modello-dati-e-invarianti)
 - [Consistenza con Google Calendar](#consistenza-con-google-calendar)
 - [Messaggistica WhatsApp](#messaggistica-whatsapp)
+- [Squadra e telefoni](#squadra-e-telefoni)
 - [Scheduler e worker](#scheduler-e-worker)
 - [Configurazione](#configurazione)
 - [Privacy e sicurezza](#privacy-e-sicurezza)
@@ -92,7 +94,7 @@ Principi di progetto:
 
 <p align="center"><a href="docs/assets/schema.png"><img src="docs/assets/schema.png" width="100%" alt="Schema: il cliente scrive su WhatsApp, il bot Node.js risponde e scrive su PostgreSQL e Google Calendar. Dashboard PHP, database, copie giornaliere e AI facoltativa stanno sul computer dell'attività."></a></p>
 
-Le porte dei servizi rispondono solo su `127.0.0.1`.
+Le porte dei servizi rispondono solo su `127.0.0.1`. L'unica che si può aprire sulla rete locale è quella dei telefoni, spenta di serie.
 
 | Livello | Tecnologia |
 | --- | --- |
@@ -118,7 +120,8 @@ src/
   observability/    contatori e trace
   security/         utilità HTTP
   ai/               integrazione Ollama (opzionale)
-dashboard/          dashboard PHP
+dashboard/          dashboard PHP e pagina dei telefoni
+strumenti/          strumenti Windows e guida nel browser
 scripts/db/         schema.sql idempotente e migrazioni
 scripts/deploy/     bootstrap, doctor
 scripts/release/    check, audit, packaging
@@ -126,7 +129,7 @@ scripts/release/    check, audit, packaging
 
 ## Servizi (Docker Compose)
 
-Definiti in [`compose.yaml`](compose.yaml). Tutte le porte sono pubblicate solo su `127.0.0.1`.
+Definiti in [`compose.yaml`](compose.yaml). Tutte le porte sono pubblicate solo su `127.0.0.1`. [`deploy/compose.telefoni.yaml`](deploy/compose.telefoni.yaml) aggiunge l'ingresso dei telefoni, se lo apri.
 
 | Servizio | Immagine / ruolo | Note |
 | --- | --- | --- |
@@ -155,6 +158,7 @@ Schema in [`scripts/db/schema.sql`](scripts/db/schema.sql): idempotente, non imp
 | Calendario multiplo | `appointment_calendar.calendar_id`: le righe legacy non vincolate non vengono sincronizzate finché non sono verificate |
 | Lista d'attesa con consenso | `waitlist_requests`: `expires_at <= consent_at + 30 giorni`; offerte uniche per `(request_id, start_time)` |
 | Handoff operatore | `chat_handoffs`: pausa automatica 24 h; `chat_id` validato con regex |
+| Squadra e telefoni | `team_members`, `team_pairings`, `team_devices`: ruoli e solo impronte di inviti e chiavi. `agenda_events`: chi ha cambiato cosa |
 | Dati privacy | `privacy_requests` (accesso/cancellazione): riferimento cliente e hash, mai contenuto di chat |
 
 La tabella `bookings` (JSONB) esiste per compatibilità con gli endpoint della dashboard PHP.
@@ -206,6 +210,16 @@ stateDiagram-v2
 - **Avvisi dalla dashboard.** Accettata, rifiutata, spostata, disdetta: il testo lo compone il bot dai dati salvati, e parte solo se l'appuntamento è davvero in quello stato.
 - **Ritenzione.** Messaggi cancellati dopo `CHAT_RETENTION_DAYS` (default 90, intervallo 7–730).
 
+## Squadra e telefoni
+
+- **Ruoli.** Operatore vede la sua agenda, banco quella di tutti, titolare riceve anche i problemi tecnici. Il server li ricontrolla a ogni richiesta.
+- **Ingresso separato.** La pagina dei telefoni ha un sito e una porta suoi: da lì dashboard, messaggi, impostazioni e database non esistono.
+- **Inviti.** QR o codice, dieci minuti, una volta sola. «Scollega» spegne un telefono subito.
+- **Avvisi per ruolo.** Su WhatsApp, dopo aver verificato il numero; mai di notte, più modifiche in un messaggio solo.
+- **Limiti.** Solo sul Wi‑Fi dell'attività, con il computer acceso. Il collegamento non è cifrato: va usato un Wi‑Fi con password, non quello dei clienti.
+
+Come è fatto e quali rischi sono stati valutati: [docs/SQUADRA.md](docs/SQUADRA.md).
+
 ## Scheduler e worker
 
 Tutti i cicli sono in `src/index.js`. I cicli di recupero e sync Calendar hanno guardie anti-rientro; outbox, sync, promemoria, conferme e follow-up sono sospesi quando il Calendar è in pausa (`isCalendarPaused`).
@@ -218,6 +232,7 @@ Tutti i cicli sono in `src/index.js`. I cicli di recupero e sync Calendar hanno 
 | Refresh cache prenotazioni, ultimo momento online, allarmi operativi | 60 s |
 | Ricarica configurazione, servizi e impostazioni | 90 s |
 | Sync Calendar in ingresso, recupero saga | 2 min |
+| Avvisi a chi lavora, per ruolo | 20 s, mai di notte |
 | Promemoria del giorno prima e del giorno stesso | 5 min, mai fra le 21 e le 8 |
 | Follow-up recensioni | 30 min |
 | Pulizia lista d'attesa | 1 h |
@@ -247,7 +262,7 @@ La licenza è un testo `LIC=` / `SIG=` verificato con la chiave pubblica e ricon
 ## Privacy e sicurezza
 
 - Non versionare né pacchettizzare `.env`, `setup/config.json`, `secrets/`, `runtime/`, sessioni, licenze e chiavi private.
-- L'API amministrativa richiede `ADMIN_TOKEN`; la dashboard usa sessioni, CSRF e proxy server-side. Non esporre le porte interne.
+- L'API amministrativa richiede `ADMIN_TOKEN`; la dashboard usa sessioni, CSRF e proxy server-side. Non esporre le porte interne: per i telefoni c'è un ingresso a parte.
 - Gli allarmi SMTP contengono solo codici di stato, mai prenotazioni, numeri o chat. Le note cliente non sono esposte ad AI o servizi esterni.
 - I backup contengono dati personali: servono cifratura, conservazione e ripristino concordati.
 - Log e issue pubbliche non devono contenere numeri, conversazioni, QR, credenziali o dati cliente.
@@ -288,12 +303,13 @@ Questi comandi verificano il codice, non avviano un'installazione configurata e 
 
 ## Installazione su Windows
 
-Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL2, licenza firmata/HWID e credenziali Calendar. Partire da [PRIMO_AVVIO.txt](PRIMO_AVVIO.txt), poi [Primi passi](deploy/PRIMI_PASSI.md), [LEGGIMI.txt](LEGGIMI.txt), [RELEASE.md](RELEASE.md) e [COLLAUDO.md](COLLAUDO.md).
+Una guida nel browser fa quasi tutto, ma servono Docker Desktop / WSL2, licenza firmata/HWID e credenziali Calendar. Partire da [PRIMO_AVVIO.txt](PRIMO_AVVIO.txt), poi [Primi passi](deploy/PRIMI_PASSI.md), [LEGGIMI.txt](LEGGIMI.txt), [RELEASE.md](RELEASE.md) e [COLLAUDO.md](COLLAUDO.md).
 
 | Operazione | Entrypoint |
 | --- | --- |
-| Prima installazione / menu strumenti | `INSTALLA_SYNK.bat` |
-| Avvio e dashboard | `AVVIA_SYNK.bat` |
+| Installazione, accendi e spegni, telefoni, controllo | `INSTALLA_SYNK.bat` |
+| Ogni giorno | Icona sul desktop o `AVVIA_SYNK.bat` |
+| Console per tecnici | `INSTALLA_SYNK.bat tecnico` |
 | Aggiornamento tecnico | `AGGIORNA_SYNK_TECNICO.bat` |
 | Ripristino sospeso | `RIPRISTINA_BACKUP.bat` |
 | Riconciliazione Calendar | `RIATTIVA_CALENDAR_TECNICO.bat` |
@@ -306,11 +322,11 @@ Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL
 
 | Aspetto | Stato |
 | --- | --- |
-| Versione | `1.3.0`, prima versione |
+| Versione | `1.4.0` |
 | Pacchetti | [GitHub Releases](https://github.com/oakvx/synk/releases), pubblicate a mano. [Procedura](RELEASE.md) |
-| Test (snapshot del 30 dicembre 2026) | 427 test Node, 83 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
+| Test (snapshot del 30 dicembre 2026) | 465 test Node, 95 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 12 squadra e telefoni, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
 | Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico |
-| Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, Windows e procedure di ripristino reali |
+| Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, telefoni su una rete vera, Windows e procedure di ripristino reali |
 
 Lo snapshot dei test è una fotografia, non un badge live.
 
@@ -328,6 +344,7 @@ Vuoi una demo o la licenza? [Scrivimi dal sito](https://oakvx.github.io/synk/#de
 | Marchio e immagini | [docs/brand/README.md](docs/brand/README.md) |
 | Installazione | [LEGGIMI.txt](LEGGIMI.txt) · [Primi passi](deploy/PRIMI_PASSI.md) |
 | Release e collaudo | [RELEASE.md](RELEASE.md) · [COLLAUDO.md](COLLAUDO.md) |
+| Squadra, telefoni e guida | [SQUADRA.md](docs/SQUADRA.md) |
 | Migrazione WhatsApp | [WHATSAPP_MIGRATION.md](docs/WHATSAPP_MIGRATION.md) |
 | Sicurezza | [SECURITY.md](SECURITY.md) |
 | Licenza | [LICENSE.md](LICENSE.md) |
