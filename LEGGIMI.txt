@@ -1,4 +1,4 @@
-SYNK 1.4.0
+SYNK 1.5.0
 ==========
 
 PRIMA DI TUTTO: leggi PRIMO_AVVIO.txt per la guida rapida di installazione.
@@ -32,7 +32,10 @@ USO QUOTIDIANO
      Per approvare tu ogni prenotazione: Impostazioni, "chiedi a me".
      Le feste nazionali sono gia' chiuse; se lavori, togli quel giorno.
   7) Siete in piu' di uno? Vedi SQUADRA E TELEFONI qui sotto.
-  8) Se compare l'avviso "agenda sospesa" dopo un ripristino, chiama il
+  8) Come va il mese: apri Numeri. Appuntamenti, disdette, clienti nuovi,
+     servizi piu' richiesti e i momenti da riempire. Gli euro sono una stima
+     a listino, non l'incasso.
+  9) Se compare l'avviso "agenda sospesa" dopo un ripristino, chiama il
      tecnico: NON tentare di forzare prenotazioni o job Calendar.
   PC spento: i messaggi arrivati nel frattempo e ancora da leggere vengono
   ripresi alla riaccensione, fino a due giorni prima.

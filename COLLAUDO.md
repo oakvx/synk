@@ -1,9 +1,14 @@
-# synk 1.4.0 - protocollo di collaudo (non ancora eseguito su Windows reale)
+# synk 1.5.0 - protocollo di collaudo (non ancora eseguito su Windows reale)
 
 I test automatici provano bot, agenda e dashboard contro PostgreSQL vero, con Google e WhatsApp
 simulati. Non attestano il collaudo reale, che resta tutto da fare con questa lista.
 **La firma di questa checklist richiede un PC di prova con i calendari e la sessione
 WhatsApp del salone.** Non usare dati reali prima di completarla.
+
+## Novità 1.5 (obbligatorio)
+- [ ] Numeri: contare a mano gli appuntamenti di un mese finito in agenda e confrontare appuntamenti, disdetti e non venuti.
+- [ ] Il mese in corso si ferma a oggi e il confronto dice «alla stessa data». «Quando siete pieni» torna con gli orari, le ferie e le chiusure vere.
+- [ ] Da un telefono collegato la pagina Numeri non si vede e non si raggiunge.
 
 ## Novità 1.4 (obbligatorio)
 - [ ] Doppio clic su INSTALLA_SYNK: si apre la guida nel browser, senza finestre nere che restano. Provare Edge e Chrome, e una cartella con spazi e accenti.
