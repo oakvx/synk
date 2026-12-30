@@ -1,8 +1,8 @@
-SYNK 1.3.0 RC1 - PRIMO AVVIO (SOLO COLLAUDO)
-===============================================
+SYNK 1.3.0 - PRIMO AVVIO
+========================
 
-Questa release candidate e' destinata a test tecnici. NON e' una versione
-stabile e NON va usata con clienti reali prima del collaudo completo.
+Prima di usarlo con clienti veri completa COLLAUDO.md su questo PC, con un
+WhatsApp e un calendario di prova.
 
 COSA STAI INSTALLANDO
   - Bot Node.js + dashboard PHP + database PostgreSQL, avviati con Docker.
@@ -49,8 +49,8 @@ AVVIO SUCCESSIVO
   - L'autostart e' facoltativo, dopo login Windows: non parte a PC spento.
 
 ATTENZIONE
-  - La licenza e' proprietaria. L'uso commerciale richiede un accordo
-    scritto con il titolare; anche per l'uso privato occorre attivazione.
+  - synk e' a pagamento per tutti, anche per uso privato: serve una licenza
+    sottoscritta con il titolare (oakvx7@gmail.com). Leggere LICENSE.md.
   - WhatsApp usa WhatsApp Web non ufficiale, non la Cloud API ufficiale.
     Le connessioni reali e i termini del provider richiedono verifica.
   - Backup e dati locali richiedono protezione; non pubblicare credenziali,
@@ -64,8 +64,5 @@ LEGGI ANCHE
   LEGGIMI.txt               - uso e operazioni comuni
   deploy/PRIMI_PASSI.md     - guida dettagliata Windows
   COLLAUDO.md               - test obbligatori prima dell'uso reale
-  RELEASE.md                - packaging, licenza, restore e aggiornamenti
+  RELEASE.md                - pacchetto, restore e aggiornamenti
   LICENSE.md                - condizioni legali
-
-L'archivio e' una distribuzione di collaudo, NON una promessa di disponibilita'
-commerciale immediata.
