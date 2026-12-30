@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it" data-theme="chiaro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="synk-version" content="{{VERSION}}">
+  <title>Guida di synk</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <link rel="stylesheet" href="/dashboard/assets/app.css">
+  <link rel="stylesheet" href="/guida.css">
+  <script defer src="/dashboard/assets/base.js"></script>
+  <script defer src="/dashboard/assets/island.js"></script>
+  <script defer src="/guida.js"></script>
+</head>
+<body class="guide">
+  <header class="island" id="island">
+    <div class="layer is-on" data-layer="nav"><span class="island-logo"><img src="/assets/simbolo-su-nero.svg" alt="synk" width="28" height="36"></span><strong id="where">Guida</strong></div>
+    <div class="layer done" data-layer="done"><i aria-hidden="true"></i><p id="toast" role="status"></p></div>
+  </header>
+  <main id="main">
+    <aside class="guide-side" id="side" hidden>
+      <ol id="steps" aria-label="I passi"></ol>
+      <svg id="spike" class="spike" viewBox="0 0 200 330" aria-hidden="true"></svg>
+    </aside>
+    <section id="page" aria-live="polite" tabindex="-1"></section>
+  </main>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle"></dialog>
+</body>
+</html>

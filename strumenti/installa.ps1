@@ -43,8 +43,7 @@ try {
     Assert-SynkProjectOwnership
     $maintenance = Join-Path $script:SynkRoot 'runtime/config/calendar-reconciliation-required.flag'
     if (Test-Path -LiteralPath $maintenance) { throw 'Ripristino o aggiornamento da riconciliare: non avvio servizi o migrazioni. Usa la procedura tecnica Calendar.' }
-    foreach ($dir in @('secrets','setup','runtime/config','runtime/session','runtime/backups')) { New-Item -ItemType Directory -Force -Path (Join-Path $script:SynkRoot $dir) | Out-Null }
-    foreach ($dir in @('secrets','runtime','setup')) { Protect-LocalPath (Join-Path $script:SynkRoot $dir) -Directory }
+    Initialize-SynkFolders
     $databaseExists = Test-SynkDatabaseVolume
     Write-Host '[2/6] Team, servizi e orari (nessuna modifica manuale del JSON)...'
     Initialize-SynkSalonConfiguration -Reconfigure:$Reconfigure

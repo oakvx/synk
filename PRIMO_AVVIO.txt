@@ -1,4 +1,4 @@
-SYNK 1.3.0 - PRIMO AVVIO
+SYNK 1.4.0 - PRIMO AVVIO
 ========================
 
 Prima di usarlo con clienti veri completa COLLAUDO.md su questo PC, con un
@@ -7,8 +7,10 @@ WhatsApp e un calendario di prova.
 COSA STAI INSTALLANDO
   - Bot Node.js + dashboard PHP + database PostgreSQL, avviati con Docker.
   - Integrazione WhatsApp Web non ufficiale (whatsapp-web.js) e Google Calendar.
-  - Nessun EXE autonomo: due punti di ingresso, INSTALLA_SYNK.bat per
-    installare e AVVIA_SYNK.bat per gli avvii quotidiani.
+  - Una guida nel browser per installare e per i comandi del computer
+    (INSTALLA_SYNK.bat). Ogni giorno basta l'icona synk sul desktop, oppure
+    AVVIA_SYNK.bat. synk lavora in sottofondo, senza finestre aperte.
+  - Se lo vuoi, un ingresso per i telefoni di chi lavora con te.
   - AI locale Ollama facoltativa e disattivata per impostazione predefinita.
 
 PREREQUISITI
@@ -33,26 +35,35 @@ PRIMA INSTALLAZIONE
        compose.yaml
        strumenti\
        LEGGIMI.txt
-  4. Avvia INSTALLA_SYNK.bat e premi Invio (Installa/riprendi).
-  5. Configura attivita, persone, servizi e orari; indica il PERCORSO dei
-     tre file privati. Non incollarne il contenuto nella chat o nei log.
-  6. Completa il wizard. Accedi alla dashboard locale:
+  4. Doppio clic su INSTALLA_SYNK.bat: si apre la guida nel browser. Se
+     Windows avvisa che il file arriva da Internet, controlla di averlo
+     scaricato dal canale ufficiale e scegli Esegui.
+  5. Segui gli otto passi: Docker, attivita e persone, servizi, orari, Google
+     Calendar, licenza, password, accensione. I file si trascinano nella
+     pagina. Puoi chiudere e riprendere: quello che hai scritto resta.
+  6. Alla fine si apre la dashboard:
        http://127.0.0.1:8080/
-  7. Segui i sei controlli "Primi passi" in Impostazioni. Associa il
-     QR WhatsApp di prova e verifica Calendar con eventi fittizi.
-  8. Esegui COLLAUDO.md prima di qualsiasi uso operativo.
+     Entra con la password scelta e segui la pagina iniziale: WhatsApp di
+     prova, calendari condivisi, squadra e telefoni.
+  7. Esegui COLLAUDO.md prima di qualsiasi uso operativo.
 
 AVVIO SUCCESSIVO
-  - Usa AVVIA_SYNK.bat.
-  - Se le immagini Docker non sono presenti, riprendi l'installazione
-    guidata; l'avvio quotidiano non scarica o compila le immagini.
-  - L'autostart e' facoltativo, dopo login Windows: non parte a PC spento.
+  - Icona synk sul desktop, oppure AVVIA_SYNK.bat: se e' spento lo accende,
+    poi apre la dashboard. Non scarica niente.
+  - L'accensione automatica si sceglie nella guida: parte dopo l'accesso a
+    Windows, non a PC spento.
+  - Se qualcosa non va, riapri INSTALLA_SYNK.bat: accendi, spegni, controlla,
+    rivedi la password. Per un tecnico c'e' la console: apri la cartella di
+    synk, scrivi INSTALLA_SYNK.bat tecnico nella barra dell'indirizzo, Invio.
 
 ATTENZIONE
   - synk e' a pagamento per tutti, anche per uso privato: serve una licenza
     sottoscritta con il titolare (oakvx7@gmail.com). Leggere LICENSE.md.
   - WhatsApp usa WhatsApp Web non ufficiale, non la Cloud API ufficiale.
     Le connessioni reali e i termini del provider richiedono verifica.
+  - I telefoni entrano solo dal Wi-Fi dell'attivita e con il PC acceso. Il
+    collegamento non e' cifrato: usa un Wi-Fi con password, non quello dei
+    clienti.
   - Backup e dati locali richiedono protezione; non pubblicare credenziali,
     sessioni, QR, screenshot dei clienti o dump su GitHub.
   - Un test automatico riuscito NON certifica il funzionamento con Google,

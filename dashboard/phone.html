@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="synk-version" content="{{VERSION}}">
+  <meta name="robots" content="noindex">
+  <title>synk</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <link rel="preload" href="/assets/onest.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/dashboard/assets/theme.js"></script>
+  <link rel="stylesheet" href="/dashboard/assets/app.css">
+  <link rel="stylesheet" href="/dashboard/assets/phone.css">
+  <script defer src="/dashboard/assets/base.js"></script>
+  <script defer src="/dashboard/assets/island.js"></script>
+  <script defer src="/dashboard/assets/phone.js"></script>
+</head>
+<body class="phone">
+  <header class="island" id="island" hidden>
+    <nav class="layer is-on" data-layer="nav" aria-label="Pagine">
+      <a class="island-logo" href="#agenda" aria-label="La mia agenda"><img src="/assets/simbolo-su-nero.svg" alt="" width="28" height="36"></a>
+      <a href="#agenda" data-page="agenda">Agenda</a>
+      <a href="#novita" data-page="novita">Novità <b id="navNews" class="count" hidden></b></a>
+      <a href="#io" data-page="io">Io</a>
+    </nav>
+    <div class="layer done" data-layer="done"><i aria-hidden="true"></i><p id="toast" role="status"></p></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <p id="offline" class="banner" role="alert" hidden></p>
+    <section id="page" aria-live="off"></section>
+  </main>
+  <button type="button" id="book" class="primary phone-book" hidden>Segna</button>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle"></dialog>
+</body>
+</html>

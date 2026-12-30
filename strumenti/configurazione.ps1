@@ -110,6 +110,21 @@ function New-SynkSalonConfiguration {
     $closed = @(1..7 | Where-Object { $_ -notin $openDays })
     return [ordered]@{salonName=$salonName;professionals=$professionals;services=$services;businessHours=$hours;closedDays=$closed;lunchBreaks=$breaks;unavailability=@{}}
 }
+# Scrive setup/config.json. Un file precedente non si perde: finisce nella cartella privata dei backup.
+function Save-SynkSalonConfiguration($Config) {
+    $destination = Join-Path $script:SynkRoot 'setup/config.json'
+    $encoded = ($Config | ConvertTo-Json -Depth 12) + "`n"
+    if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) { Write-SynkPrivateFile $destination $encoded; return }
+    $id = [Guid]::NewGuid().ToString('N')
+    $staging = Join-Path $script:SynkRoot ('runtime/setup-staging/config-' + $id + '.json')
+    $backup = Join-Path $script:SynkRoot ('runtime/setup-backups/config-' + $id + '.json')
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
+    Protect-LocalPath (Split-Path -Parent $backup) -Directory
+    try {
+        Write-SynkPrivateFile $staging $encoded
+        [IO.File]::Replace($staging,$destination,$backup)
+    } finally { if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Force } }
+}
 function Initialize-SynkSalonConfiguration {
     param([switch]$Reconfigure)
     $marker = Join-Path $script:SynkRoot 'runtime/config/.synkris-bootstrap-ok'
@@ -124,18 +139,7 @@ function Initialize-SynkSalonConfiguration {
     $config = New-SynkSalonConfiguration
     Write-Host ('Riepilogo: ' + $config.professionals.Count + ' persone, ' + $config.services.Count + ' servizi, ' + $config.businessHours.Count + ' giorni aperti.')
     if ((Read-SynkText 'Salvare? S/N' 'S' '^[sSnN]$') -ine 'S') { throw 'Configurazione annullata: nessun file salvato.' }
-    $encoded = ($config | ConvertTo-Json -Depth 12) + "`n"
-    if ($existing) {
-        $id = [Guid]::NewGuid().ToString('N')
-        $staging = Join-Path $script:SynkRoot ('runtime/setup-staging/config-' + $id + '.json')
-        $backup = Join-Path $script:SynkRoot ('runtime/setup-backups/config-' + $id + '.json')
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
-        Protect-LocalPath (Split-Path -Parent $backup) -Directory
-        try {
-            Write-SynkPrivateFile $staging $encoded
-            [IO.File]::Replace($staging,$destination,$backup)
-        } finally { if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Force } }
-        Write-Host 'File iniziale precedente conservato nella cartella privata runtime/setup-backups.'
-    } else { Write-SynkPrivateFile $destination $encoded }
+    Save-SynkSalonConfiguration $config
+    if ($existing) { Write-Host 'File iniziale precedente conservato nella cartella privata runtime/setup-backups.' }
     Write-Host 'Configurazione salvata. Dopo il primo import si modifica dalla dashboard.'
 }

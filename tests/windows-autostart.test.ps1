@@ -17,6 +17,7 @@ try {
     Set-SynkAutostart -Enabled $true -StartupFolder $startup
     Check (@(Get-ChildItem -LiteralPath $startup -Filter '*.lnk').Count -eq 1) 'Duplicate startup entry'
     $definition=Get-SynkAutostartDefinition -StartupFolder $startup
+    Check ($definition.Arguments -match ' -WindowStyle Hidden ') 'Startup must not leave a window open'
     Check (($definition.Arguments -match 'avvio\.ps1" -Run -NoBrowser -Quiet$') -and ($definition.Arguments -notmatch '-Command|PASSWORD|TOKEN')) 'Unsafe startup arguments'
     $shell=New-Object -ComObject WScript.Shell;$link=$shell.CreateShortcut($definition.Path)
     $link.Arguments='modified by a user';$link.Save()
@@ -49,6 +50,23 @@ try {
     [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
     Set-SynkAutostart -Enabled $false -StartupFolder $startup
     Check ((Get-SynkAutostartStatus -StartupFolder $startup) -eq 'disabled') 'Legacy opt-out failed'
+    # Version 1.3 started the same script in a visible window: it is recognized and replaced.
+    Write-SynkShortcut -Path $definition.Path -Arguments $definition.Arguments.Replace(' -WindowStyle Hidden','') -Description 'synthetic 1.3 shortcut'
+    Check ((Get-SynkAutostartStatus -StartupFolder $startup) -eq 'legacy') '1.3 shortcut not recognized'
+    Set-SynkAutostart -Enabled $true -StartupFolder $startup
+    Check ((Get-SynkAutostartStatus -StartupFolder $startup) -eq 'enabled') '1.3 shortcut not replaced'
+    Set-SynkAutostart -Enabled $false -StartupFolder $startup
+    # Desktop icon: the same rules, never someone else's shortcut.
+    $desktop=Join-Path $temp 'desktop';New-Item -ItemType Directory -Path $desktop | Out-Null
+    Check (-not (Test-SynkDesktopIcon -DesktopFolder $desktop)) 'Icon present without a choice'
+    Set-SynkDesktopIcon -Enabled $true -DesktopFolder $desktop
+    Set-SynkDesktopIcon -Enabled $true -DesktopFolder $desktop
+    Check ((Test-SynkDesktopIcon -DesktopFolder $desktop) -and @(Get-ChildItem -LiteralPath $desktop).Count -eq 1) 'Icon not created once'
+    Check ((Read-SynkShortcut (Join-Path $desktop 'synk.lnk')).Arguments -match '-WindowStyle Hidden .*guida\.ps1" -Accendi$') 'Icon arguments'
+    Set-SynkDesktopIcon -Enabled $false -DesktopFolder $desktop
+    Check (@(Get-ChildItem -LiteralPath $desktop).Count -eq 0) 'Icon not removed'
+    Write-SynkShortcut -Path (Join-Path $desktop 'synk.lnk') -Arguments '-File "C:\other.ps1"' -Description 'synthetic foreign shortcut'
+    foreach ($wanted in $true,$false) { $failed=$false;try{Set-SynkDesktopIcon -Enabled $wanted -DesktopFolder $desktop}catch{$failed=$true};Check $failed 'Foreign desktop shortcut touched' }
     Write-Utf8File (Join-Path $startup 'Synk-OTHER.lnk') 'not an owned shortcut'
     $failed=$false;try{Set-SynkAutostart -Enabled $true -StartupFolder $startup}catch{$failed=$true};Check $failed 'Second managed installation allowed'
     Check (Test-Path -LiteralPath (Join-Path $startup 'Synk-OTHER.lnk')) 'Unrelated shortcut deleted'

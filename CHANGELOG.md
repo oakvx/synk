@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.0 (30 dicembre 2026)
+
+### Squadra e telefoni
+- **Ognuno la sua agenda sul telefono.** Si inquadra un codice, si entra dal Wi-Fi dell'attività e si vedono i propri appuntamenti: segnare, spostare, disdire, chiudere un lavoro. Si aggiorna da sola.
+- **Ruoli**: operatore vede la sua agenda, banco quella di tutti, titolare anche i problemi tecnici. Si danno in Attività, Squadra, insieme ai telefoni collegati e a «Scollega».
+- **Avvisi su WhatsApp per ruolo**, dopo aver verificato il numero. Mai di notte, e più modifiche di fila diventano un messaggio solo.
+- **Chi ha fatto cosa**: ogni modifica all'agenda dice chi l'ha fatta e da dove.
+- L'ingresso dei telefoni è facoltativo, spento di serie e separato: da lì dashboard, messaggi e impostazioni non si raggiungono. Il collegamento non è cifrato, va usato il Wi-Fi dell'attività. Dettagli in `docs/SQUADRA.md`.
+
+### Installazione
+- **Guida nel browser**: otto passi al posto della console, file da trascinare, ripresa da dove si era. I controlli che falliscono riportano al passo da sistemare.
+- **synk lavora in sottofondo**, senza finestre aperte. Icona sul desktop e accensione automatica si scelgono nella guida.
+- Dalla stessa guida: accendi, spegni, controlla, rivedi la password, apri ai telefoni.
+- La console resta per i tecnici con `INSTALLA_SYNK.bat tecnico`.
+
+### Dashboard
+- La prima volta una pagina accompagna: WhatsApp, calendari controllati uno per uno, «Lavorate in più di uno?».
+
+### Correzioni
+- Docker presente due volte nel percorso di Windows non viene più scambiato per Docker mancante.
+
 ## 1.3.0 (30 dicembre 2026)
 
 Prima versione. Contiene tutto quello che era in 1.3.0-rc.1.

@@ -2,7 +2,8 @@
 function Test-SynkDockerCli { return [bool](Get-Command docker -CommandType Application -ErrorAction SilentlyContinue) }
 function Invoke-DockerProbe {
     param([string[]]$Arguments, [int]$TimeoutMilliseconds = 8000)
-    $command = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue
+    # La stessa cartella puo comparire due volte nel PATH: vale il primo docker trovato.
+    $command = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $command) { return [pscustomobject]@{Success=$false;Value=''} }
     # These probes accept only fixed flags, templates and validated project names.
     if (@($Arguments | Where-Object { $_ -notmatch '^[A-Za-z0-9_./:=,{}^$-]+$' -and $_ -cne '{{json .Config.Labels}}' }).Count -gt 0) { throw 'Argomenti diagnostica Docker non ammessi.' }

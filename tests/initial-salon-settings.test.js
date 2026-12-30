@@ -11,6 +11,12 @@ test('initial salon name is parameterized and does not overwrite existing prefer
 test('legacy configuration without salon name does not write preferences',async()=>{
   let called=false;await seedInitialSalonSettings({query:async()=>{called=true;}},{});assert.equal(called,false);
 });
+test('chi ha detto nella guida se lavora da solo o in squadra non se lo sente richiedere',async()=>{
+  const calls=[];const db={query:async(_sql,values)=>calls.push(values)};
+  await seedInitialSalonSettings(db,{salonName:'Officina',teamMode:'squadra'});
+  assert.deepEqual(calls,[['salon_name','Officina'],['team_mode','squadra']]);
+  calls.length=0;await seedInitialSalonSettings(db,{teamMode:'altro'});assert.deepEqual(calls,[]);
+});
 test('setup and dashboard enforce the same salon name size',async()=>{
   await assert.rejects(seedInitialSalonSettings({query:async()=>{}},{salonName:'a'.repeat(81)}),/Invalid salon setting/);
   assert.ok(validateSalonConfig({salonName:'a'.repeat(81)}).some(issue=>issue.field==='salonName'));

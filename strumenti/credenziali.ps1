@@ -1,4 +1,22 @@
 # Library: requires common.ps1. Normal import remains create-only.
+# Riconosce solo la forma del file. Firma, scadenza e HWID li controlla la diagnostica, con il verificatore vero.
+function Assert-SynkCredentialText {
+    param([ValidateSet('license.txt','license-public.pem','google-service-account.json')][string]$Name, [string]$Text)
+    switch ($Name) {
+        'license.txt' {
+            $lic = [regex]::Matches($Text,'(?m)^\s*LIC\s*[:=]\s*([A-Za-z0-9_-]+={0,2})\s*$')
+            $sig = [regex]::Matches($Text,'(?m)^\s*SIG\s*[:=]\s*([A-Za-z0-9_-]+={0,2})\s*$')
+            if ($lic.Count -ne 1 -or $sig.Count -ne 1) { throw 'Il file licenza deve contenere una sola riga LIC e una sola riga SIG. Richiedi il file originale al titolare.' }
+        }
+        'license-public.pem' {
+            if ($Text.Trim() -notmatch '\A-----BEGIN PUBLIC KEY-----\s+[A-Za-z0-9+/=\s]+-----END PUBLIC KEY-----\z') { throw 'Serve una chiave PUBBLICA PEM, non una chiave privata o un certificato.' }
+        }
+        'google-service-account.json' {
+            try { $google = $Text | ConvertFrom-Json -ErrorAction Stop } catch { throw 'Il JSON Google non e valido. Importa il file originale scaricato dalla console Google.' }
+            if ($null -eq $google -or 'type' -notin $google.PSObject.Properties.Name -or 'client_email' -notin $google.PSObject.Properties.Name -or 'private_key' -notin $google.PSObject.Properties.Name -or $google.type -ne 'service_account' -or $google.client_email -notmatch '^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$' -or $google.private_key -isnot [string] -or $google.private_key -notmatch '^-----BEGIN (?:RSA )?PRIVATE KEY-----') { throw 'Il file deve essere il JSON di un service account Google con la sua chiave privata. Non usare un client OAuth o una chiave pubblica.' }
+        }
+    }
+}
 # Read and validate only the selected bounded file; never print its contents.
 function Read-SynkCredentialText {
     param([ValidateSet('license.txt','license-public.pem','google-service-account.json')][string]$Name, [string]$Source)
@@ -14,20 +32,7 @@ function Read-SynkCredentialText {
         if ($file.PSIsContainer -or $file.Length -lt 1 -or $file.Length -gt $maximum -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'invalid_file' }
         $text = [IO.File]::ReadAllText($file.FullName,(New-Object Text.UTF8Encoding($false,$true))).TrimStart([char]0xFEFF)
     } catch { throw ('File non leggibile o non adatto: ' + $Name + '. Usa un file locale originale, non una cartella o un collegamento.') }
-    switch ($Name) {
-        'license.txt' {
-            $lic = [regex]::Matches($text,'(?m)^\s*LIC\s*[:=]\s*([A-Za-z0-9_-]+={0,2})\s*$')
-            $sig = [regex]::Matches($text,'(?m)^\s*SIG\s*[:=]\s*([A-Za-z0-9_-]+={0,2})\s*$')
-            if ($lic.Count -ne 1 -or $sig.Count -ne 1) { throw 'Il file licenza deve contenere una sola riga LIC e una sola riga SIG. Richiedi il file originale al titolare.' }
-        }
-        'license-public.pem' {
-            if ($text.Trim() -notmatch '\A-----BEGIN PUBLIC KEY-----\s+[A-Za-z0-9+/=\s]+-----END PUBLIC KEY-----\z') { throw 'Serve una chiave PUBBLICA PEM, non una chiave privata o un certificato.' }
-        }
-        'google-service-account.json' {
-            try { $google = $text | ConvertFrom-Json -ErrorAction Stop } catch { throw 'Il JSON Google non e valido. Importa il file originale scaricato dalla console Google.' }
-            if ($null -eq $google -or 'type' -notin $google.PSObject.Properties.Name -or 'client_email' -notin $google.PSObject.Properties.Name -or 'private_key' -notin $google.PSObject.Properties.Name -or $google.type -ne 'service_account' -or $google.client_email -notmatch '^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$' -or $google.private_key -isnot [string] -or $google.private_key -notmatch '^-----BEGIN (?:RSA )?PRIVATE KEY-----') { throw 'Il file deve essere il JSON di un service account Google con la sua chiave privata. Non usare un client OAuth o una chiave pubblica.' }
-        }
-    }
+    Assert-SynkCredentialText -Name $Name -Text $text
     return $text
 }
 function Import-SynkCredential {
