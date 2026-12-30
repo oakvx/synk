@@ -43,7 +43,7 @@ function Import-SynkCredential {
 }
 function Initialize-SynkCredentials {
     Write-Host "`nATTIVAZIONE E GOOGLE - file riservati, conservati solo sul PC."
-    Write-Host 'La licenza firmata e la chiave pubblica vanno richieste al titolare, anche per uso privato gratuito.'
+    Write-Host 'La licenza firmata e la chiave pubblica sono rilasciate dal titolare con la licenza a pagamento.'
     foreach ($name in @('license.txt','license-public.pem','google-service-account.json')) { Import-SynkCredential -Name $name }
     Write-Host 'Condividi ogni calendario operativo con l''email del service account, autorizzandolo a gestire gli eventi.'
     Write-Host 'Il controllo offline non puo verificare la condivisione: il collaudo Calendar resta necessario.'

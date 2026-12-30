@@ -1,4 +1,4 @@
-# synk 1.3 RC1 - protocollo di collaudo (non eseguito su Windows reale)
+# synk 1.3.0 - protocollo di collaudo (non ancora eseguito su Windows reale)
 
 I test automatici provano bot, agenda e dashboard contro PostgreSQL vero, con Google e WhatsApp
 simulati. Non attestano il collaudo reale, che resta tutto da fare con questa lista.
@@ -50,7 +50,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Report assistenza locale: nessun upload, solo campi consentiti, niente chat/nomi/numeri, QR, credenziali/HWID o log. Runtime assente resta sconosciuto.
 - [ ] Backup durante errore/interruzione non pubblicato come finale; vecchi dump integri conservati, SHA corrispondente, permessi privati e warning se assente/vecchio. Il recente non basta senza restore.
 
-## Verifiche di regressione RC4 (obbligatorie)
+## Fusi orari e calendari (obbligatorio)
 - [ ] In dashboard, salva un appuntamento alle 09:30 a gennaio (offset +01) e a luglio (offset +02): PostgreSQL e Google devono mostrare le stesse ore locali.
 - [ ] Le ore 02:30 del 29 marzo 2026 (inesistente) e 25 ottobre 2026 (ambigua) devono essere respinte, non spostate automaticamente.
 - [ ] Inserire in Google Calendar un evento **intera giornata**; verificare che blocchi anche gli slot nelle prime due ore del giorno.
@@ -58,7 +58,7 @@ WhatsApp del salone.** Non usare dati reali prima di completarla.
 - [ ] Una prenotazione multipla WhatsApp e una proposta lista d'attesa devono essere rifiutate se il calendario generale è occupato anche quando quello di chi lavora è libero.
 - [ ] Provare agenda “futuri/passati” nelle ore a cavallo della mezzanotte locale.
 
-## Regressioni RC5 (da verificare sul PC di prova)
+## Disponibilità e lista d'attesa (obbligatorio)
 - [ ] Un evento Google solo nel calendario del salone blocca gli orari offerti dal percorso standard WhatsApp, anche quando l'operatrice è libera.
 - [ ] Intervalli inferiori alla durata del servizio, adiacenti a eventi occupati, NON vengono proposti, neanche con MAX_OVERRUN abilitato.
 - [ ] Un giorno di chiusura del salone a mezzanotte italiana non offre disponibilità del giorno precedente in UTC.

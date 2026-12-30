@@ -50,7 +50,7 @@ try {
     if ($null -eq $package) { throw 'Run npm run release:package before Windows tests.' }
     $valid=Join-Path $temp 'valid';New-Item -ItemType Directory -Path $valid | Out-Null
     $manifest=Expand-SynkRelease $package.FullName $valid
-    Assert ($manifest.version -match '-rc\.\d+$') 'Valid release was not recognized'
+    Assert ($manifest.version -match '^\d+\.\d+\.\d+(?:-rc\.\d+)?$') 'Valid release was not recognized'
     Assert (Test-Path -LiteralPath (Join-Path $valid 'dashboard.php')) 'Entrypoint missing after extraction'
     Assert (-not (Test-Path -LiteralPath (Join-Path $valid '.env'))) 'Private .env packaged'
     Write-Host ('PASS: ' + $tests + ' Windows parser/archive/protected-path checks')

@@ -211,11 +211,6 @@ export function dlDist(a = "", b = "", maxDist = null) {
   return prev[m];
 }
 
-export function typoSim(a = "", b = "") {
-  const L = Math.max(a.length, b.length) || 1;
-  return 1 - dlDist(a, b) / L; // 0..1
-}
-
 // Max distanza “sensata” in base alla lunghezza (evita fuzzy troppo aggressivo)
 export function typoMaxDist(len = 0) {
   const L = Math.max(0, Number(len) || 0);

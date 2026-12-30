@@ -2,7 +2,7 @@
 
 **Aggiornamento dell’8 novembre 2026.** Il runtime usa `whatsapp-web.js@1.34.7` (Apache-2.0) e `qrcode@1.5.4` (MIT). OpenWA e il relativo override `parse-url` sono rimossi da manifest e lockfile. Non è una migrazione a OpenWA v5 né alla WhatsApp Business Cloud API ufficiale.
 
-Il codice è ancora una RC ricostruita. I test offline non sostituiscono l’associazione e il collaudo con un account dedicato. Questa modifica non pubblica una release, non cambia la visibilità del repository e non disattiva firma/HWID.
+Riguarda solo chi arriva da una vecchia installazione con OpenWA. I test offline non sostituiscono l’associazione e il collaudo con un account dedicato.
 
 ## Che cosa cambia
 
@@ -71,12 +71,8 @@ La firma della licenza viene verificata prima di creare il provider e ricontroll
 
 Fermare prima il bot migrato. Conservare separatamente il nuovo profilo e ripristinare il precedente codice **insieme al suo lockfile**, poi ricostruire le immagini. I file OpenWA precedenti non sono stati cancellati, ma ciò **non garantisce** che il vecchio dispositivo sia ancora autorizzato da WhatsApp: verificarlo, senza avviare due bot contemporaneamente. Un rollback del codice non annulla le normali migrazioni DB o lo stato esterno di Calendar/WhatsApp.
 
-## Evidenza e limiti
+## Limiti
 
-- Installazione da lockfile, controlli di repository/sintassi e **139 test Node** riusciti localmente; includono API reali importate, strategia LocalAuth reale senza browser, modello Message reale, PNG QR sintetico, adapter, dispatcher/inbox, endpoint amministrativi e messaggio d’errore della dashboard.
-- Audit produzione dell’8 novembre 2026: **19 rilievi — 0 bassi, 8 moderati, 11 elevati, 0 critici**. Il gate non approva automaticamente quelli elevati. Nessun downgrade/`npm audit fix --force` applicato.
-- SBOM CycloneDX locale: **335 componenti**; OpenWA assente, licenze Apache-2.0 e MIT dei nuovi componenti presenti. [Testi e avvisi distribuiti](../deploy/THIRD_PARTY_NOTICES.md).
-- Verificare la CI **del commit della migrazione**, non soltanto la CI storica della base. I test non hanno aperto account WhatsApp reali né certificato il PC Windows/Docker Desktop/WSL2 del salone.
-- Restano da completare QR reale, persistenza/riconnessione con account dedicato, integrazione Google, revisione dei rilievi, restore e validazione operativa. WhatsApp Web rimane un’integrazione non ufficiale soggetta ai termini e agli aggiornamenti del servizio, con possibili rischi per l’account.
-
-La licenza del progetto resta [proprietaria con uso privato non commerciale gratuito](../LICENSE.md): ogni altro uso richiede un accordo commerciale. Apache-2.0 riguarda la libreria, **non cambia synk in software open source**. I termini personalizzati, i contratti e l’inventario delle altre dipendenze richiedono ancora revisione professionale prima della distribuzione commerciale.
+- I test non aprono account WhatsApp reali: QR, persistenza e riconnessione vanno provati con un account dedicato, seguendo [COLLAUDO.md](../COLLAUDO.md).
+- WhatsApp Web rimane un’integrazione non ufficiale, soggetta ai termini e agli aggiornamenti del servizio, con possibili rischi per l’account.
+- Apache-2.0 riguarda la libreria, non synk, che resta [proprietario e a pagamento](../LICENSE.md). [Testi e avvisi dei componenti](../deploy/THIRD_PARTY_NOTICES.md).
