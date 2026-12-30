@@ -6,7 +6,7 @@ const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const workflow=read('.github/workflows/release.yml');
 
 test('releases are published only by hand and default to artifacts only',()=>{
-  assert.match(workflow,/^on:\n  workflow_dispatch:/m);
+  assert.match(workflow,/^on:\r?\n  workflow_dispatch:/m);
   assert.doesNotMatch(workflow,/^  (?:push|schedule|pull_request):/m);
   assert.match(workflow,/default: artifacts-only/);
   assert.match(workflow,/refs\/heads\/master/);
