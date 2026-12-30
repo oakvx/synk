@@ -17,7 +17,7 @@ try {
     $new=$staging
     if (-not (Test-Path -LiteralPath (Join-Path $new 'src/index.js') -PathType Leaf)) { throw 'Lo ZIP deve essere piatto e contenere src/index.js.' }
     if ((Get-Content -LiteralPath (Join-Path $new 'package.json') -Raw | ConvertFrom-Json).version -ne $manifest.version) { throw 'Versione package/manifest diversa.' }
-    Write-Warning ('Installazione prerelease ' + $manifest.version + ': solo collaudo, non produzione.')
+    Write-Warning ('Installazione synk ' + $manifest.version + ': dopo l''aggiornamento ripeti le prove di COLLAUDO.md prima di tornare al lavoro.')
     if ((Read-Host 'Digita AGGIORNA per continuare') -cne 'AGGIORNA') { throw 'Operazione annullata.' }
     $resume=@(Get-RunningWorkers)
     Invoke-Compose -Arguments @('stop','bot','dashboard','backup','bootstrap') | Out-Null

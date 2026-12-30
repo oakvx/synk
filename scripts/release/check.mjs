@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const args=new Set(process.argv.slice(2));
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8'));
-if (!/^\d+\.\d+\.\d+-rc\.\d+$/.test(pkg.version)) throw new Error('Only release candidates can be packaged by this workflow.');
+if (!/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(pkg.version)) throw new Error('Version must be X.Y.Z or X.Y.Z-rc.N.');
 if (lock.version!==pkg.version||lock.packages?.['']?.version!==pkg.version||lock.lockfileVersion<3) throw new Error('package-lock.json is missing or out of sync.');
 for(const field of ['dependencies','devDependencies']) {
   if(JSON.stringify(pkg[field]||{})!==JSON.stringify(lock.packages[''][field]||{})) throw new Error('Lockfile dependency declarations differ: '+field);

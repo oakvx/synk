@@ -2,7 +2,8 @@
 
 Il repository è pubblico e consultabile: qui stanno solo codice e dati inventati.
 Non creare issue contenenti log con contatti clienti, numeri, messaggi, token,
-QR o dati di prenotazione. Tratta la chiave privata di firma delle licenze e
+QR o dati di prenotazione. **Per segnalare una falla scrivi in privato a
+[oakvx7@gmail.com](mailto:oakvx7@gmail.com)**, non aprire un issue. Tratta la chiave privata di firma delle licenze e
 le credenziali Google come materiale altamente sensibile.
 
 I file `.env`, `secrets/`, dati PostgreSQL, `bookings.json`, sessioni browser,
@@ -46,25 +47,21 @@ non una modifica alle porte del wizard. Conservare backup cifrati separati.
 
 ## Integrità e responsabilità della distribuzione
 
-synk distribuito con sorgente modificabile non offre DRM inviolabile: chi modifica il codice può aggirare controlli locali. Per gestire una licenza commerciale custodire fuori dal repository la chiave di firma, distribuire immagini versionate e formalizzare il diritto d'uso. Il controllo del rollback dell'orologio è limitato all'esecuzione corrente e non garantisce revoca remota; i file clienti, le sessioni e i backup richiedono protezione e conservazione locale concordate.
+synk distribuito con sorgente modificabile non offre DRM inviolabile: chi modifica il codice può aggirare controlli locali. Custodire fuori dal repository la chiave di firma, distribuire immagini versionate e formalizzare il diritto d'uso con la licenza sottoscritta. Il controllo del rollback dell'orologio è limitato all'esecuzione corrente e non garantisce revoca remota; i file clienti, le sessioni e i backup richiedono protezione e conservazione locale concordate.
 
 ## Licenza d’uso e attivazione
 
-Il modello è proprietario/source-available: solo l’uso privato non commerciale
-è gratuito; gli altri usi richiedono l’accordo commerciale descritto in LICENSE.md.
-Anche l’attivazione privata gratuita richiede un file firmato rilasciato
-manualmente dal titolare. I verificatori non sono stati disattivati e non
-esiste un selettore anonimo «privato» che aggiri firma/HWID. La firma non
-classifica l’utilizzo concreto e non è un sistema automatico di incasso royalties.
-La chiave privata di firma deve restare separata dai sorgenti e dalle installazioni.
+synk è a pagamento per tutti e richiede una licenza sottoscritta con il titolare
+([LICENSE.md](LICENSE.md)). Il file di attivazione firmato e legato all’HWID è
+rilasciato a mano; non esiste una modalità che salti il controllo. La chiave
+privata di firma resta separata dai sorgenti e dalle installazioni.
 
-## Prerelease ricostruita RC6
+## Dipendenze e sessione WhatsApp
 
-Il runtime usa whatsapp-web.js 1.34.7 e Puppeteer 24.38.0; OpenWA e il suo
-override sono stati rimossi. L’audit del lockfile migrato riporta 19 rilievi
-(11 elevati, 8 moderati, zero critici) all’8 novembre 2026: il gate sui critici
-NON approva i restanti rilievi. Non applicare downgrade o fix maggiori forzati
-senza collaudo. Leggere la CI del commit effettivo, non soltanto quella storica.
+Audit del 30 dicembre 2026: 16 rilievi noti (8 elevati, 8 moderati, zero critici),
+in gran parte ereditati da whatsapp-web.js 1.34.7 e Puppeteer. La correzione proposta da npm è un
+ritorno a whatsapp-web.js 1.17.1, che romperebbe l’integrazione. Vanno valutati
+prima dell’uso con dati veri. Un rilievo critico blocca la pubblicazione.
 
 LocalAuth e cache web sono nella directory privata `runtime/session/whatsapp-web.js/`
 nel deploy Compose, non nei sorgenti. Il normale arresto usa destroy, non logout.
@@ -77,4 +74,4 @@ automatico e non vengono registrati come consegne confermate.
 Gli avvisi e i testi originali dei nuovi componenti sono in
 [deploy/THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md). Questo non sostituisce
 l’inventario/revisione delle altre dipendenze, dei pacchetti Docker o dei termini
-WhatsApp. Non promuovere la RC a stabile sulla sola base dei test.
+WhatsApp.

@@ -14,7 +14,7 @@ async function loadSAKey() {
     const raw = await fs.readFile(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8');
     return JSON.parse(raw);
   }
-  // fallback opzionale su DATA_DIR/google-credentials.json (se usi fs-json.js/EXE)
+  // fallback opzionale su DATA_DIR/google-credentials.json
   try {
     return JSON.parse(await fs.readFile(path.join(DATA_DIR, 'google-credentials.json'), 'utf8'));
   } catch (error) {

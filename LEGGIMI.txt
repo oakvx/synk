@@ -1,20 +1,15 @@
-SYNK 1.3 RC1  |  RELEASE CANDIDATA AL COLLAUDO
-================================================
+SYNK 1.3.0
+==========
 
 PRIMA DI TUTTO: leggi PRIMO_AVVIO.txt per la guida rapida di installazione.
 
 
 DIRITTI D'USO E ATTIVAZIONE
-  - Licenza proprietaria/source-available: non e' software open source.
-  - Solo l'uso privato non commerciale di una persona fisica e' gratuito.
-    Ogni altro uso, anche nella propria attivita o per un'organizzazione senza
-    utile, richiede prima un accordo commerciale scritto a titolo oneroso,
-    salvo diversa autorizzazione scritta del titolare. Leggere LICENSE.md.
-  - Non sono fissati prezzi o percentuali automatici sui ricavi.
-  - Il file firmato/HWID e' richiesto anche per uso privato. In tale caso
-    l'attivazione e' gratuita, ma il rilascio va richiesto al titolare ed e'
-    manuale: non esiste ancora un percorso self-service o senza verifica.
-    Il file firmato non sostituisce l'accordo quando l'uso non e' privato.
+  - synk e' a pagamento per tutti, anche per uso privato. Prima di installarlo
+    serve una licenza scritta, sottoscritta con il titolare. Leggere LICENSE.md.
+  - Il file di attivazione firmato (license.txt) e' legato a questo PC (HWID)
+    e lo rilascia il titolare a chi ha la licenza. Senza, synk non parte.
+  - Per la licenza: oakvx7@gmail.com
 
 USO QUOTIDIANO
   1) Accendi il PC e accedi a Windows. Il tecnico deve aver attivato

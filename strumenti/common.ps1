@@ -182,7 +182,7 @@ function Expand-SynkRelease([string]$Archive, [string]$Destination) {
     $manifestPath = Join-Path $Destination 'RELEASE-MANIFEST.json'
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Manifest della release mancante.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($manifest.format -ne 1 -or $manifest.version -notmatch '^\d+\.\d+\.\d+-rc\.\d+$') { throw 'Manifest prerelease non valido.' }
+    if ($manifest.format -ne 1 -or $manifest.version -notmatch '^\d+\.\d+\.\d+(?:-rc\.\d+)?$') { throw 'Manifest della release non valido.' }
     $files = @($manifest.files.PSObject.Properties)
     if ($files.Count -ne $names.Count - 1) { throw 'File non previsti o mancanti nel pacchetto.' }
     foreach ($property in $files) {

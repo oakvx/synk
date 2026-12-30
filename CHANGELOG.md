@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 (30 dicembre 2026)
+
+Prima versione. Contiene tutto quello che era in 1.3.0-rc.1.
+
+### Licenza
+- **synk è a pagamento per tutti**, anche per uso privato: serve una licenza sottoscritta con il titolare. Cade l'uso privato gratuito previsto dai termini dell'8 novembre 2026, che resta valido per le copie già distribuite con quei termini.
+
+### Pubblicazione
+- Le release si pubblicano solo a mano, con tag `vX.Y.Z`. Tolte la prerelease a ogni commit e la release settimanale.
+- Pacchetto e updater Windows accettano anche versioni stabili, non più solo `-rc.N`.
+
+### Pulizia
+- Tolti moduli mai usati, il vecchio strato JSONB delle prenotazioni con la sua migrazione, i report delle RC e i documenti superati.
+
 ## 1.3.0-rc.1 (29 dicembre 2026)
 
 ### Dashboard e marchio
@@ -110,7 +124,7 @@
   disattivato. Non è stata effettuata una migrazione API v5.
   Nodemailer aggiornato alla 10.4.0 e parser URL transitivo fissato alla 8.1.0
   per rimuovere gli avvisi critici del parser, con test di compatibilita.
-  Rimangono dipendenze legacy e avvisi elevati: vedi il report RC6.
+  Rimangono dipendenze legacy e avvisi elevati.
 
 ### Non certificato
 
@@ -118,8 +132,3 @@ Nessun collaudo reale di Docker Desktop/WSL2, account WhatsApp, Google Calendar,
 SMTP, USB BitLocker e recovery completo sul PC del salone. L’interfaccia
 ricostruita non garantisce parità grafica/funzionale con i file persi. La
 pubblicazione stabile rimane fuori da questa procedura.
-
-## 1.2.0-rc.5 — versione precedente importata
-
-Vedi [`RC5`](docs/history/REPORT_BUGFIX_RC5.md) e [`RC4`](docs/history/REPORT_BUGFIX_RC4.md). Quei report sono storici:
-i risultati dichiarati non attestano automaticamente la ricostruzione RC6.
