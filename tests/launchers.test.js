@@ -19,16 +19,20 @@ test('one installer and one startup entrypoint exist in the repository and relea
   }
 });
 
-test('the installer and daily start use exactly their respective modules',()=>{
+test('installer and daily start open the same browser guide in the background; the console stays for technicians',()=>{
   const install=read('INSTALLA_SYNK.bat');
   const start=read('AVVIA_SYNK.bat');
-  assert.match(install,/if not exist "%~dp0strumenti\\installa\.ps1"/i);
-  assert.match(install,/powershell\.exe.*-File "%~dp0strumenti\\installa\.ps1" -Menu/i);
-  assert.doesNotMatch(install,/avvio\.ps1|avvia\.ps1/i);
-  assert.match(start,/if not exist "%~dp0strumenti\\avvio\.ps1"/i);
-  assert.match(start,/powershell\.exe.*-File "%~dp0strumenti\\avvio\.ps1" -Run/i);
-  assert.doesNotMatch(start,/installa\.ps1|avvia\.ps1/i);
-  assert.match(start,/if errorlevel 1/i);
+  const hidden=/^start "synk" \/min powershell\.exe -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0strumenti\\guida\.ps1"/m;
+  for(const launcher of [install,start]){
+    assert.match(launcher,/if not exist "%~dp0strumenti\\guida\.ps1"/i);
+    assert.match(launcher,hidden);
+    // Con i fine riga di Linux cmd.exe puo' non trovare le etichette: niente goto.
+    assert.doesNotMatch(launcher,/goto|^:/im);
+    assert.doesNotMatch(launcher,/avvia\.ps1/i);
+  }
+  assert.match(start,/guida\.ps1" -Accendi\r?\n/);
+  assert.doesNotMatch(install,/-Accendi/);
+  assert.match(install,/if \/i "%~1"=="tecnico" \([\s\S]*-File "%~dp0strumenti\\installa\.ps1" -Menu/);
 });
 
 test('one runnable startup engine is also reusable by installer and Windows autostart',()=>{
@@ -37,6 +41,7 @@ test('one runnable startup engine is also reusable by installer and Windows auto
   assert.match(engine,/^param\(\[switch\]\$Run, \[switch\]\$NoBrowser, \[switch\]\$Quiet\)/);
   assert.match(engine,/if \(\$Run\) \{/);
   assert.match(engine,/Start-SynkServices -NoBrowser:\$NoBrowser/);
+  assert.match(engine,/\. \(Join-Path \$PSScriptRoot 'telefoni\.ps1'\)/);
   assert.equal(fs.existsSync(path.join(root,'strumenti/avvia.ps1')),false);
   assert.equal(requiredFiles.includes('strumenti/avvia.ps1'),false);
   assert.match(autostart,/strumenti\/avvio\.ps1/);

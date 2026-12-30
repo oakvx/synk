@@ -1,4 +1,4 @@
-Prima versione di synk. Le novità sono in `CHANGELOG.md`.
+**Ognuno la sua agenda sul telefono, e un'installazione che si fa dal browser.** Tutte le novità sono in `CHANGELOG.md`.
 
 ### Licenza
 
@@ -8,13 +8,14 @@ Prima versione di synk. Le novità sono in `CHANGELOG.md`.
 
 1. Scarica `synk-<versione>.zip` e confronta lo SHA256 con il file `.zip.sha256`. Il checksum rileva corruzioni, non è una firma.
 2. Estrai tutto in una cartella Windows fissa, fuori da OneDrive.
-3. Leggi `PRIMO_AVVIO.txt` e apri `INSTALLA_SYNK.bat`.
+3. Leggi `PRIMO_AVVIO.txt` e fai doppio clic su `INSTALLA_SYNK.bat`: la guida si apre nel browser.
 
 Servono Docker Desktop con WSL2, i file di attivazione e un service account Google. Nello ZIP non ci sono credenziali, licenze o dati di clienti.
 
 ### Prima di usarlo con clienti veri
 
 - Completa `COLLAUDO.md` sul PC dell'attività. I test automatici simulano WhatsApp e Google: il collaudo con i servizi reali non è stato ancora fatto.
+- L'ingresso dei telefoni è facoltativo e va usato solo sul Wi-Fi dell'attività: il collegamento non è cifrato.
 - WhatsApp è collegato tramite `whatsapp-web.js`, che non è l'API ufficiale.
 - Alcune dipendenze hanno avvisi di sicurezza aperti, nessuno critico: vedi `SECURITY.md`.
 - Da una versione 1.x-rc non si aggiorna in automatico: vedi `RELEASE.md`.

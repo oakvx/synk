@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libcu
     && rm -rf /var/lib/apt/lists/*
 RUN printf 'expose_php=Off\ndisplay_errors=Off\nlog_errors=On\nsession.cookie_httponly=1\nsession.use_strict_mode=1\nsession.cookie_samesite=Strict\n' > /usr/local/etc/php/conf.d/synk.ini
 COPY deploy/apache.conf /etc/apache2/sites-available/000-default.conf
+COPY deploy/telefoni.conf /etc/apache2/sites-available/telefoni.conf
+RUN a2ensite telefoni
 COPY deploy/license-guard.php deploy/session.php /var/www/html/deploy/
 COPY dashboard.php bridge.php package.json /var/www/html/
 COPY dashboard /var/www/html/dashboard

@@ -102,8 +102,8 @@ async function flySlip(text, from, to, { color = 'var(--red)', landing = true } 
 
 document.addEventListener('DOMContentLoaded', () => {
   if (globalThis.ResizeObserver) { const watch = new ResizeObserver(() => islandFit()); for (const layer of document.querySelectorAll('#island .layer')) watch.observe(layer); }
-  $('islandNext').addEventListener('click', () => void act(null, () => (Island.alert ? goTo(Island.alert.page) : Island.next && openAppointment(Island.next))));
-  $('islandTalk').addEventListener('click', () => {
+  $('islandNext')?.addEventListener('click', () => void act(null, () => (Island.alert ? goTo(Island.alert.page) : Island.next && openAppointment(Island.next))));
+  $('islandTalk')?.addEventListener('click', () => {
     const chat = Island.talk;
     Island.queue = Island.queue.filter(event => event.kind !== 'talk');
     islandSkip();

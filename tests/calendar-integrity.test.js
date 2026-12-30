@@ -56,7 +56,7 @@ test('technician update recognizes flat ZIP and restore blocks unsafe replay',()
  assert.match(restore,/restore_reconcile_required/);
  const node=read('src/index.js');
  assert.match(node,/isCalendarPaused\(\)/);
- const php=read('dashboard/api/router.php');
+ const php=read('dashboard/api/appointments.php');
  assert.match(php,/assert_external_calendar_available/);
  assert.match(php,/assert_calendar_not_suspended/);
 });

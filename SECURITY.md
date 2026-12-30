@@ -15,18 +15,40 @@ Se un segreto finisce in un commit, eliminarlo dal commit **non basta**:
 revoca subito la credenziale e valuta la bonifica dell'intera cronologia Git.
 Non usare un archivio storico con credenziali attive come sorgente del repo.
 
-Il deploy previsto resta **solo loopback**: non allargare automaticamente le
-porte alla LAN/Internet e non usare Docker remoto. Un eventuale accesso remoto
-richiede un progetto di sicurezza distinto (HTTPS, reverse proxy e autenticazione),
-non una modifica alle porte del wizard. Conservare backup cifrati separati.
+Dashboard, API del bot e database rispondono **solo su questo computer**: non
+aprirne le porte alla rete o a Internet e non usare Docker remoto. L'unica
+eccezione è l'ingresso dei telefoni, facoltativo e spento di serie. Un accesso da
+fuori richiede un progetto di sicurezza distinto (HTTPS, reverse proxy e
+autenticazione), non una modifica alle porte. Conservare backup cifrati separati.
+
+## Ingresso dei telefoni (facoltativo)
+
+- È un sito separato, su una porta sua: serve solo la pagina del telefono. Da lì
+  non si raggiungono dashboard, messaggi, impostazioni, bot o database.
+- Si apre dalla guida, con il permesso di Windows. Il firewall lo lascia passare
+  solo dalla rete locale su reti private e lo blocca su quelle pubbliche.
+- Gli inviti valgono 10 minuti e una volta; le chiavi dei telefoni 30 giorni
+  dall'ultimo uso. Nel database ci sono solo le impronte.
+- **Il collegamento è http, non cifrato.** Chi è sullo stesso Wi-Fi può, con gli
+  strumenti giusti, leggere il traffico o copiare la chiave di un telefono. Usare
+  il Wi-Fi dell'attività con una buona password, mai quello dei clienti.
+- Non aprire questa porta sul router. Le richieste con un indirizzo pubblico sono
+  rifiutate, ma non è una protezione su cui contare.
+- Telefono perso o persona che se ne va: «Scollega» in Attività, Squadra.
+
+Rischi valutati uno per uno: [docs/SQUADRA.md](docs/SQUADRA.md).
 
 ## Strumenti guidati e assistenza locale
 
+- La guida nel browser ascolta solo su `127.0.0.1`, con una chiave nuova a ogni
+  apertura, e si chiude da sola. Non restituisce licenza, credenziali o token; la
+  password della dashboard si vede solo premendo «Fammela vedere». Gli appunti in
+  `runtime/setup-state/` non contengono password.
 - Import ordinario create-only; correzione esplicita solo prima del primo import,
   a servizi fermi, con mutex, backup e rollback se il file non supera il doctor.
   `runtime/private-file-backups/` può contenere vecchie credenziali e copie
   rifiutate: è privato come `secrets/`, non va allegato a issue o report.
-- La finestra password è mascherata e non stampa il valore. Mostra/copia solo su
+- Nella console per tecnici la finestra password è mascherata e non stampa il valore. Mostra/copia solo su
   clic; lo svuotamento condizionale degli appunti non elimina cronologia/cloud
   Windows. Preferire un gestore password; evitare cartelle sincronizzate.
 - Il report assistenza in `runtime/support/` usa una allowlist di metadati/stati,
@@ -36,7 +58,7 @@ non una modifica alle porte del wizard. Conservare backup cifrati separati.
 - Il token admin viene usato solo dal worker interno al container bot esistente,
   con richiesta loopback, timeout, limite corpo e redirect vietati. Non viene
   inviato automaticamente alla porta host, che potrebbe appartenere ad altri.
-- Autostart opt-in per utente dopo login, non servizio/admin. Non memorizza la
+- Autostart per utente dopo login, si sceglie nella guida: non servizio/admin. Non memorizza la
   password Windows e non sostituisce collegamenti modificati o di altre cartelle.
 - Il doctor offline non avvia DB, browser o provider e non attesta la condivisione
   Google. La checklist dashboard conserva `productionReady: false`: anche un
