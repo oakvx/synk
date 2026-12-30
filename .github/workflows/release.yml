@@ -1,0 +1,100 @@
+name: Release
+
+# Si pubblica solo a mano, da master. I push eseguono soltanto la CI.
+on:
+  workflow_dispatch:
+    inputs:
+      publication:
+        description: 'artifacts-only: solo pacchetto. draft: bozza. release: pubblica.'
+        type: choice
+        required: true
+        default: artifacts-only
+        options:
+          - artifacts-only
+          - draft
+          - release
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      release_pipeline: true
+    permissions:
+      contents: read
+
+  package-and-publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Reject publication outside master
+        if: ${{ inputs.publication != 'artifacts-only' }}
+        run: |
+          if [[ "$GITHUB_REF" != 'refs/heads/master' ]]; then
+            echo 'Publications require master; artifacts-only works on other refs.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run release:package
+      - name: Verify the packaged ZIP and SHA256 before publication
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          node scripts/release/archive.mjs "artifacts/synk-$VERSION.zip"
+          (cd artifacts && sha256sum --check "synk-$VERSION.zip.sha256")
+      - name: Enforce exact clean source provenance
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const m=JSON.parse(fs.readFileSync('artifacts/RELEASE-MANIFEST.json')); if(m.sourceDirty || m.sourceCommit!==process.env.GITHUB_SHA) throw new Error('Unclean release source');"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synk-build
+          path: |
+            artifacts/synk-*.zip
+            artifacts/synk-*.zip.sha256
+            artifacts/RELEASE-MANIFEST.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish the GitHub Release
+        if: ${{ inputs.publication != 'artifacts-only' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLICATION: ${{ inputs.publication }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v$VERSION"
+          ZIP="artifacts/synk-$VERSION.zip"
+
+          # Un tag pubblicato non si sposta e non si sovrascrive mai.
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG exists already (release, draft or tag): bump the version or remove the draft" >&2
+            exit 1
+          fi
+
+          FLAGS=()
+          [[ "$PUBLICATION" == draft ]] && FLAGS+=(--draft)
+          if [[ "$VERSION" == *-rc.* ]]; then FLAGS+=(--prerelease --latest=false)
+          elif [[ "$PUBLICATION" == release ]]; then FLAGS+=(--latest)
+          fi
+
+          NOTE="$RUNNER_TEMP/synk-release-notes.md"
+          cp .github/release-notes.md "$NOTE"
+          printf '\n**Sorgente:** [%s](https://github.com/%s/commit/%s)\n' \
+            "$GITHUB_SHA" "$GH_REPO" "$GITHUB_SHA" >> "$NOTE"
+          gh release create "$TAG" \
+            "$ZIP" "$ZIP.sha256" artifacts/RELEASE-MANIFEST.json \
+            --target "$GITHUB_SHA" --title "synk $VERSION" --notes-file "$NOTE" \
+            "${FLAGS[@]}"
+          printf '### synk %s (%s) — %s\n' "$VERSION" "$PUBLICATION" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 # synk: primi passi guidati su Windows
 
-**RC di collaudo, non ancora approvata per clienti reali.** Non devi installare Node.js o PHP sul PC: sono nelle immagini Docker. Servono Windows con Docker Desktop/WSL2 e motore Linux, Internet per la preparazione e per Google/WhatsApp, più i file di attivazione e del service account. Non vengono creati nuovi account cloud obbligatori.
+**Prima di usarlo con clienti veri completa il collaudo.** Non devi installare Node.js o PHP sul PC: sono nelle immagini Docker. Servono Windows con Docker Desktop/WSL2 e motore Linux, Internet per la preparazione e per Google/WhatsApp, più i file di attivazione e del service account. Non vengono creati nuovi account cloud obbligatori.
 
 ## 1. Prepara una cartella fissa
 
@@ -15,7 +15,7 @@ Non spostare la cartella dopo l'installazione. Un'altra cartella che tenta di us
 - ID del calendario principale ed email dei calendari di chi lavora con te. Condividi tutti i calendari operativi con il service account, con autorizzazione a gestire gli eventi.
 - Team, servizi, prezzi facoltativi e orari iniziali.
 
-La licenza è proprietaria/source-available: solo uso privato personale non commerciale gratuito; ogni altro uso richiede prima un accordo commerciale scritto, salvo diversa autorizzazione scritta. Anche l'attivazione privata gratuita richiede firma/HWID, con emissione manuale: il wizard non rilascia licenze né sceglie automaticamente la gratuità.
+synk è a pagamento per tutti, anche per uso privato: prima di installarlo serve una licenza sottoscritta con il titolare. Il file di attivazione firmato e legato all'HWID viene rilasciato a mano a chi ha la licenza; il wizard non ne crea. Contatto: oakvx7@gmail.com.
 
 ## 3. Due soli launcher principali: installazione e avvio
 
