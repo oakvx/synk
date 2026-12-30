@@ -22,6 +22,8 @@ const PLAN = { closedDates: ['2026-12-25'], hours: [1, 2, 3, 4, 5, 6, 7].map(wee
 // Martedi 15 dicembre 2026, 09:30 a Roma
 const VISIT = { appointment_id: 10, client_id: 7, client_name: 'Ada <img src=x onerror=alert(1)>', client_phone: '393331112233', professional_id: 1, professional_name: 'Giulia Bianchi', service_ids: [1], service_names: 'Manicure',
   start_time: '2026-12-15T08:30:00Z', end_time: '2026-12-15T09:25:00Z', status: 'confirmed', price: '25.00', updated_at: 'v1', calendar_status: 'synced' };
+const person = extra => ({ memberId: null, professionalId: 1, name: 'Giulia Bianchi', role: 'operatore', active: true, alerts: null, devices: [], ...extra });
+const TEAM = { mode: 'squadra', guideDone: true, phones: { on: true, ready: true, host: '192.168.1.20:8787', publicNetwork: false }, people: [person(), person({ professionalId: 2, name: 'Marta Verdi' })] };
 const checklist = () => buildOnboardingStatus({ state: { dbOnline: true, licenseStatus: 'valid', online: false }, catalog: { services: 1, professionals: 1, assignments: 1, opening_days: 5, unassigned_services: 0 } });
 
 /** `answers` puo' sostituire ogni risposta: { status, body } oppure undefined per quella normale */
@@ -38,6 +40,7 @@ async function open(hash = '#agenda', answers = () => undefined, { now = '2026-1
   const normal = { '/api/operations': { whatsapp: true, database: true, syncStatus: 'ok', lastSync: '2026-12-15T07:59:00Z', humanRequests: 0, backlog: [], incidents: {} }, '/api/schedule': PLAN, '/api/live': { cursor: '1.1.1', changed: false, messages: [], bookings: [] },
     '/api/absences': { absences: [], professionals: CATALOG.professionals }, '/api/chats': { chats: [] }, '/api/session/qr': { connected: false, qr: null }, '/api/onboarding': checklist(),
     '/api/settings': { settings: { salon_name: 'Salone Prova' } }, '/api/backups': { backups: [] }, '/diagnostics': { licenseStatus: 'valid', databaseReady: true }, '/api/ai': { enabled: false },
+    db_team: TEAM, db_agenda_log: { events: [] }, '/api/calendar/access': { shareWith: 'synk@example.com', salon: 'ok', people: [] },
     db_catalog: CATALOG, db_appointments: { appointments: [VISIT], maintenance: false }, db_clients: { clients: [{ client_id: 7, full_name: 'Ada Po', phone: '393331112233' }] } };
   window.fetch = async (url, init = {}) => {
     const address = new URL(url, 'https://salon.example');
@@ -270,3 +273,57 @@ test('isola: prenotazione nuova annunciata, richiesta da approvare con i suoi pu
     });
   }
 });
+
+// ---- squadra, telefoni, prima volta ----
+const teamWith = (team, more = () => undefined) => request => more(request) || (request.path === 'db_team' ? { status: 200, body: { ...TEAM, ...team } } : undefined);
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+test('squadra: per ogni persona i telefoni, gli avvisi e chi ha fatto cosa, sempre come testo', () => withPage('#attivita/squadra', teamWith({ people: [person({ memberId: 4, alerts: '••• 5566', devices: [{ id: 9, label: 'iPhone', lastSeen: '2026-12-15T07:30:00Z', moved: false }, { id: 8, label: 'Android', lastSeen: '2026-12-10T07:30:00Z', moved: true }] }),
+  person({ memberId: 5, professionalId: null, name: 'Rita <b>banco</b>', role: 'banco' })] }, ({ path }) => (path === 'db_agenda_log' ? { status: 200, body: { events: [{ event_id: 1, happened_at: '2026-12-15T07:50:00Z', kind: 'moved', source: 'telefono', member_name: 'Marta Verdi', client_name: 'Ada <i>Po</i>', start_time: '2026-12-16T09:00:00Z', previous_start_time: '2026-12-15T09:00:00Z' }] } } : undefined)))(async page => {
+  const [first, desk] = page.all('.person');
+  assert.match(first.textContent, /iPhoneScollegaAperto oggi alle 08:30/);
+  assert.match(first.textContent, /Il computer ha cambiato indirizzo/);
+  assert.match(first.textContent, /Al numero ••• 5566/);
+  assert.match(desk.textContent, /Rita <b>banco<\/b>Non ha un’agenda sua/);
+  assert.match(page.$('businessBody').textContent, /Ada <i>Po<\/i>, mer 16 dic alle 10:00oggi alle 08:50Spostato da Marta Verdi, dal telefono: era mar 15 dic alle 10:00/);
+  assert.equal(page.document.querySelector('#businessBody b, #businessBody i'), null);
+  await page.press(page.byText('Scollega', first)); await page.press(page.byText('Scollega', page.$('sheet')));
+  assert.deepEqual(page.requests.find(request => request.path === 'db_device_remove').body, { id: 9 });
+}));
+
+test('collegare un telefono: due passi, codice personale, il Wi‑Fi non esce dalla pagina', () => withPage('#attivita/squadra', teamWith({}, ({ path, body }) => (path === 'db_member_save' ? { status: 200, body: { id: 4 } } : path === 'db_pairing_create' ? { status: 201, body: { url: 'http://192.168.1.20:8787/#c=' + 'a'.repeat(32), address: 'http://192.168.1.20:8787', code: 'ABCD-2345', expiresAt: '2026-12-15T08:10:00Z', minutes: 10 } } :
+  path === '/api/qr' ? { status: 200, body: { qr: body.text.startsWith('WIFI') ? PNG : PNG } } : undefined)))(async page => {
+  await page.press(page.byText('Collega un telefono', page.all('.person')[0]));
+  assert.deepEqual(page.requests.find(request => request.path === 'db_member_save').body, { professionalId: 1 }, 'aprire il QR non cambia il ruolo');
+  assert.deepEqual(page.requests.find(request => request.path === 'db_pairing_create').body, { id: 4 });
+  assert.match(page.$('sheet').textContent, /Entra nel Wi‑Fi.*Inquadra il codice.*ABCD-2345.*Vale 10 minuti e per un telefono solo/);
+  await page.press(page.byText('Fai un QR anche del Wi‑Fi'));
+  page.$('wifiName').value = 'Rete; "nostra"'; page.$('wifiPassword').value = 'a\\b:c';
+  await page.submit(page.$('sheet').querySelector('form'));
+  assert.equal(page.requests.filter(request => request.path === '/api/qr').at(-1).body.text, 'WIFI:T:WPA;S:Rete\\; \\"nostra\\";P:a\\\\b\\:c;;');
+  assert.equal(page.$('sheet').querySelectorAll('img').length, 2);
+  assert.equal(page.window.localStorage.length, 0, 'la password del Wi‑Fi non si salva');
+}));
+
+test('telefoni ancora chiusi: si spiega come aprirli, senza creare inviti', () => withPage('#attivita/squadra', teamWith({ phones: { on: false, ready: false, host: '', publicNetwork: false } }))(async page => {
+  await page.press(page.byText('Collega un telefono', page.all('.person')[0]));
+  assert.match(page.$('sheet').textContent, /INSTALLA_SYNK.*Apri ai telefoni/);
+  assert.equal(page.requests.some(request => request.path === 'db_pairing_create'), false);
+}));
+
+test('prima volta: si apre la guida, i calendari si controllano uno per uno e si esce quando si vuole', () => withPage('', teamWith({ guideDone: false, mode: null }, ({ path }) => (path === '/api/calendar/access' ? { status: 200, body: { shareWith: 'synk@example.com', salon: 'ok',
+  people: [{ professionalId: 1, name: 'Giulia Bianchi', calendar: 'g@example.com', access: 'ok' }, { professionalId: 2, name: 'Marta Verdi', calendar: 'm@example.com', access: 'missing' }] } } : undefined)))(async page => {
+  assert.equal(page.window.location.hash, '#inizio');
+  assert.match(page.$('startCalendars').textContent, /synk@example.com.*Giulia BianchiA posto.*Marta VerdiNon condiviso/);
+  await page.press(page.byText('Siamo in più', page.$('startTeam')));
+  assert.deepEqual(page.requests.find(request => request.path === 'db_start_save').body, { mode: 'squadra' });
+  await page.press(page.$('startDone'));
+  assert.deepEqual(page.requests.filter(request => request.path === 'db_start_save').at(-1).body, { done: true });
+  assert.equal(page.window.location.hash, '#agenda');
+}));
+
+test('chi aggiorna riceve una domanda sola, nell’isola, e la risposta resta', () => withPage('', teamWith({ mode: null }))(async page => {
+  assert.match(page.$('islandAsk').textContent, /Lavorate in più di uno/);
+  await page.press(page.byText('Lavoro da solo', page.$('islandAsk')));
+  assert.deepEqual(page.requests.find(request => request.path === 'db_start_save').body, { mode: 'solo' });
+}));

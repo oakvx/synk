@@ -10,16 +10,10 @@ function assert_calendar_not_suspended(): void {
 }
 function assert_external_calendar_available(int $proId, string $startTime, string $endTime, ?int $appointmentId = null): void {
     assert_calendar_not_suspended();
-    $token = (string)env('ADMIN_TOKEN', '');
-    if (strlen($token) < 32 || !function_exists('curl_init')) throw new SynkHttpError(503, 'calendar_gate_unavailable');
-    $ch = curl_init(rtrim((string)env('BOT_API_INTERNAL', 'http://bot:3000'), '/') . '/api/calendar/check-slot');
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>15, CURLOPT_POST=>true, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROTOCOLS=>CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_HTTPHEADER=>['X-Admin-Token: ' . $token, 'Content-Type: application/json'],
-        CURLOPT_POSTFIELDS=>json_encode(['professionalId'=>$proId,'start'=>$startTime,'end'=>$endTime,'appointmentId'=>$appointmentId], JSON_THROW_ON_ERROR)]);
-    $response = curl_exec($ch); $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if (strlen((string)env('ADMIN_TOKEN', '')) < 32) throw new SynkHttpError(503, 'calendar_gate_unavailable');
+    [$status, $result] = synk_bot_call('POST', '/api/calendar/check-slot', ['professionalId'=>$proId,'start'=>$startTime,'end'=>$endTime,'appointmentId'=>$appointmentId]);
     if ($status === 409) throw new SynkHttpError(409, 'calendar_slot_occupied');
-    $result = is_string($response) ? json_decode($response, true) : null;
-    if ($status !== 200 || !is_array($result) || ($result['available'] ?? null) !== true) throw new SynkHttpError(503, 'calendar_unavailable');
+    if ($status !== 200 || ($result['available'] ?? null) !== true) throw new SynkHttpError(503, 'calendar_unavailable');
 }
 function enqueue_calendar_job(PDO $pdo, string $operation, string $eventId, string $calendarId, array $payload = []): void {
     if (!in_array($operation, ['create','cancel','reschedule','update'], true) || $eventId === '' || $calendarId === '') throw new SynkHttpError(409, 'calendar_link_requires_review');

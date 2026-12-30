@@ -62,8 +62,8 @@ function synk_check_origin(): void {
 }
 
 /** Per-address, file-locked login limiter; changing cookies does not reset it. */
-function synk_login_allowed(bool $recordFailure = false): bool {
-    $address = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+function synk_login_allowed(bool $recordFailure = false, string $door = ''): bool {
+    $address = $door . (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
     $file = sys_get_temp_dir() . '/synk-login-' . hash('sha256', $address) . '.json';
     $handle = fopen($file, 'c+');
     if ($handle === false || !flock($handle, LOCK_EX)) throw new RuntimeException('login_limiter_unavailable');

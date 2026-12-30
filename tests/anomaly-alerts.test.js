@@ -24,7 +24,7 @@ test('no SMTP without explicit opt-in and invalid mail configuration fails close
  assert.throws(()=>smtpSettings({ALERT_EMAIL_ENABLED:'1'}),/SMTP/);
 });
 test('php persistence includes multi-service sequence, authorization and normalized duration',()=>{
- const code=read('dashboard/api/router.php');
+ const code=read('dashboard/api/appointments.php');
  assert.match(code,/trattamento_non_abilitato_per_operatrice/);
  assert.match(code,/\$serviceIds = array_map\('intval'/);
  assert.match(code,/\$totalMinutes \+= \$minutes \+ \$buffer/);

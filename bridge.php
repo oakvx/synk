@@ -14,6 +14,7 @@ $routes = [
     '/api/backups'=>['GET'], '/api/backups/download'=>['GET'], '/api/privacy/request/review'=>['POST'],
     '/api/waitlist'=>['GET'], '/api/waitlist/opt-in'=>['POST'], '/api/waitlist/withdraw'=>['POST'], '/api/waitlist/options'=>['GET'],
     '/api/schedule'=>['GET','PUT'], '/api/client'=>['GET'], '/api/client/note'=>['PUT'],
+    '/api/calendar/access'=>['GET'], '/api/qr'=>['POST'],
     '/api/absences'=>['GET','POST'], '/api/absences/delete'=>['POST'], '/api/clients/search'=>['GET'],
 ];
 $parts = parse_url($path);
