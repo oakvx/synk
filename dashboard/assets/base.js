@@ -85,6 +85,7 @@ const ERRORS = {
   client_without_phone: 'Non ho un numero a cui scrivere: aggiungilo nella scheda del cliente.', send_failed: 'WhatsApp non ha accettato il messaggio. Riprova o scrivi dal telefono.',
   backup_unavailable: 'Non trovo le copie: il servizio che le crea non è partito. Riavvia synk.',
   bot_non_disponibile: 'Il programma principale non risponde. Se dura più di un minuto riavvia synk.',
+  analytics_unavailable: 'Non riesco a contare adesso: il database non risponde. Riprova fra poco.',
   operation_unavailable: 'Il database non risponde. Riprova fra poco.',
   phones_closed: 'L’ingresso dei telefoni è chiuso. Aprilo dalla guida di synk su questo computer.',
   member_not_found: 'Questa persona non c’è più: ricarica la pagina.', operator_needs_agenda: 'Chi vede solo la sua agenda deve averne una: aggiungilo prima alla squadra.',
