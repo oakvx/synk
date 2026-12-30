@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 export function assessAudit(report) {
   const counts=report?.metadata?.vulnerabilities;
   if(!counts||!['low','moderate','high','critical','total'].every(key=>Number.isInteger(counts[key])&&counts[key]>=0))throw new Error('Dependency audit is unavailable or malformed; review manually before packaging.');
-  if(counts.critical>0)throw new Error(`Prerelease blocked: ${counts.critical} critical dependency findings.`);
+  if(counts.critical>0)throw new Error(`Release blocked: ${counts.critical} critical dependency findings.`);
   return counts;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -19,5 +19,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
   fs.writeFileSync('artifacts/dependency-audit.json',JSON.stringify(report,null,2)+'\n');
   const counts=assessAudit(report);
   console.log('Production dependency audit:',JSON.stringify(counts));
-  if(counts.total)console.warn('OPEN DEPENDENCY FINDINGS: this is a test prerelease, not production approval. Review artifacts/dependency-audit.json.');
+  if(counts.total)console.warn('OPEN DEPENDENCY FINDINGS: packaging is allowed, but this is not production approval. Review artifacts/dependency-audit.json.');
 }

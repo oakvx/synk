@@ -6,16 +6,18 @@
 
 Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su foglietti. synk risponde al cliente, trova un orario davvero libero, lo mette in agenda e su Google Calendar. Va bene per un'officina, un barbiere, uno studio, chi dà ripetizioni: servizi, persone e orari li decidi tu. Gira su un computer dell'attività, i dati restano lì.
 
-<img alt="Release" src="https://img.shields.io/badge/release-1.3.0--rc.1-ee4b2b?style=flat-square&labelColor=000">
+<img alt="Release" src="https://img.shields.io/badge/release-1.3.0-ee4b2b?style=flat-square&labelColor=000">
 <img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-0b5c4b?style=flat-square&labelColor=000">
 <a href="https://github.com/oakvx/synk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/oakvx/synk/actions/workflows/ci.yml/badge.svg?branch=master"></a>
 <a href="https://github.com/oakvx/synk/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/synk?style=flat-square&color=ffc83d&labelColor=000"></a>
-<img alt="License: proprietary, source-available" src="https://img.shields.io/badge/license-proprietary%20(source--available)-555?style=flat-square&labelColor=000">
+<a href="LICENSE.md"><img alt="Licenza a pagamento" src="https://img.shields.io/badge/licenza-a%20pagamento-555?style=flat-square&labelColor=000"></a>
 
 > [!WARNING]
-> **Release candidate di collaudo, proprietaria (source-available).** Non usare con appuntamenti o dati di clienti reali prima di aver chiuso i rilievi di sicurezza aperti e la [checklist di collaudo](COLLAUDO.md). L'adapter WhatsApp non è stato convalidato su una sessione reale.
+> **synk è a pagamento per tutti**, anche per uso privato: prima di installarlo serve una [licenza](LICENSE.md) sottoscritta con me. [Scrivimi](mailto:oakvx7@gmail.com).
+>
+> Prima di usarlo con clienti veri completa la [checklist di collaudo](COLLAUDO.md) e valuta i rilievi di sicurezza aperti: il collegamento WhatsApp non è stato convalidato su una sessione reale.
 
 ## Come funziona
 
@@ -35,12 +37,12 @@ Le schermate sono la dashboard vera con fixture sintetiche: non certificano un c
 
 ## Quick start
 
-Per provarlo su Windows, con un WhatsApp e un calendario **di prova**.
+Per chi ha la licenza. Su Windows, la prima volta con un WhatsApp e un calendario **di prova**.
 
 **Prima di partire ti servono:**
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) acceso, con WSL2
-- `license.txt` e `license-public.pem`, rilasciati a mano da chi gestisce synk, più l'HWID associato
+- `license.txt` e `license-public.pem`, che ricevi da me con la licenza, più l'HWID associato
 - `google-service-account.json`, con il calendario di prova condiviso con quell'account e l'ID del calendario
 
 **Poi:**
@@ -52,15 +54,6 @@ Per provarlo su Windows, con un WhatsApp e un calendario **di prova**.
 5. Da un altro telefono scrivi «avete posto domani mattina?» e guarda il foglietto arrivare in agenda.
 
 Dal giorno dopo basta `AVVIA_SYNK.bat`. Se qualcosa non va, riapri `INSTALLA_SYNK.bat` e scegli **3**, la diagnostica.
-
-**Vuoi solo guardare il codice?** Con Node.js 22 o 24, senza licenza né account:
-
-```sh
-git clone https://github.com/oakvx/synk.git
-cd synk
-npm ci --ignore-scripts --no-audit --no-fund
-npm test
-```
 
 Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
 
@@ -78,7 +71,7 @@ Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
 - [Configurazione](#configurazione)
 - [Privacy e sicurezza](#privacy-e-sicurezza)
 - [Sviluppo e test](#sviluppo-e-test)
-- [Installazione di collaudo su Windows](#installazione-di-collaudo-su-windows)
+- [Installazione su Windows](#installazione-su-windows)
 - [Stato della release](#stato-della-release)
 - [Licenza](#licenza)
 - [Documentazione](#documentazione)
@@ -258,7 +251,7 @@ La licenza è un testo `LIC=` / `SIG=` verificato con la chiave pubblica e ricon
 - Gli allarmi SMTP contengono solo codici di stato, mai prenotazioni, numeri o chat. Le note cliente non sono esposte ad AI o servizi esterni.
 - I backup contengono dati personali: servono cifratura, conservazione e ripristino concordati.
 - Log e issue pubbliche non devono contenere numeri, conversazioni, QR, credenziali o dati cliente.
-- Audit dipendenze al 29 dicembre 2026: 16 rilievi noti (8 elevati, 8 moderati, 0 critici). Vanno valutati e mitigati prima dell'uso con dati reali.
+- Audit dipendenze al 30 dicembre 2026: 16 rilievi noti (8 elevati, 8 moderati, 0 critici). Vanno valutati e mitigati prima dell'uso con dati reali.
 
 Dettagli: [SECURITY.md](SECURITY.md).
 
@@ -293,7 +286,7 @@ Altri script: `npm run doctor` (diagnostica installazione), `npm run db:init`, `
 
 Questi comandi verificano il codice, non avviano un'installazione configurata e non dimostrano la disponibilità dei provider.
 
-## Installazione di collaudo su Windows
+## Installazione su Windows
 
 Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL2, licenza firmata/HWID e credenziali Calendar. Partire da [PRIMO_AVVIO.txt](PRIMO_AVVIO.txt), poi [Primi passi](deploy/PRIMI_PASSI.md), [LEGGIMI.txt](LEGGIMI.txt), [RELEASE.md](RELEASE.md) e [COLLAUDO.md](COLLAUDO.md).
 
@@ -313,30 +306,30 @@ Percorso guidato da wizard, ma richiede assistenza tecnica, Docker Desktop / WSL
 
 | Aspetto | Stato |
 | --- | --- |
-| Versione | `1.3.0-rc.1`, prerelease per collaudo |
-| Pacchetti | **Ogni commit su `master`** pubblica una Prerelease; **ogni lunedì** pubblica una GitHub Release settimanale, anche senza commit nuovi. **Sono RC di collaudo, non stabili né Latest.** [GitHub Releases](https://github.com/oakvx/synk/releases) · [Procedura](docs/PRIMO_RILASCIO.md) |
-| Test (snapshot del 29 dicembre 2026) | 430 test Node, 83 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
-| Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico ([PLUG_AND_PLAY.md](docs/PLUG_AND_PLAY.md)) |
+| Versione | `1.3.0`, prima versione |
+| Pacchetti | [GitHub Releases](https://github.com/oakvx/synk/releases), pubblicate a mano. [Procedura](RELEASE.md) |
+| Test (snapshot del 30 dicembre 2026) | 427 test Node, 83 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
+| Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico |
 | Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, Windows e procedure di ripristino reali |
 
 Lo snapshot dei test è una fotografia, non un badge live.
 
 ## Licenza
 
-**Non open source.** Software proprietario con codice consultabile (source-available). La [licenza](LICENSE.md) consente gratuitamente solo uso privato e non commerciale di una persona fisica, con attivazione firmata e rilascio manuale. Uso in negozi, studi, aziende, per clienti, come servizio ospitato, rivendita o white-label richiede un accordo commerciale scritto. Il repository non è un'offerta vincolante e non pubblica un listino. Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
+**synk è a pagamento per tutti.** Privati, professionisti, aziende e associazioni: per installarlo o usarlo, anche solo in prova, serve una licenza scritta sottoscritta con me. Non esiste un uso gratuito e **non è open source**: il codice si può leggere, non usare. A chi ha la licenza rilascio a mano il file di attivazione firmato, senza il quale synk non parte. Il prezzo si concorda, non c'è un listino. Termini completi: [LICENSE.md](LICENSE.md). Licenze di terzi: [THIRD_PARTY_NOTICES.md](deploy/THIRD_PARTY_NOTICES.md).
 
-Vuoi una demo o un accordo per la tua azienda? [Scrivimi dal sito](https://oakvx.github.io/synk/#demo) o a [oakvx7@gmail.com](mailto:oakvx7@gmail.com). Gli issue servono solo per i problemi: sono pubblici, quindi niente contatti, dati di clienti o credenziali.
+Vuoi una demo o la licenza? [Scrivimi dal sito](https://oakvx.github.io/synk/#demo) o a [oakvx7@gmail.com](mailto:oakvx7@gmail.com). Gli issue servono solo per i problemi: sono pubblici, quindi niente contatti, dati di clienti o credenziali.
 
 ## Documentazione
 
 | Argomento | Riferimento |
 | --- | --- |
-| Indice completo | [docs/README.md](docs/README.md) · [archivio storico](docs/history/README.md) |
+| Indice completo | [docs/README.md](docs/README.md) |
 | Marchio e immagini | [docs/brand/README.md](docs/brand/README.md) |
-| Installazione | [LEGGIMI.txt](LEGGIMI.txt) · [Primi passi](deploy/PRIMI_PASSI.md) · [PLUG_AND_PLAY.md](docs/PLUG_AND_PLAY.md) |
+| Installazione | [LEGGIMI.txt](LEGGIMI.txt) · [Primi passi](deploy/PRIMI_PASSI.md) |
 | Release e collaudo | [RELEASE.md](RELEASE.md) · [COLLAUDO.md](COLLAUDO.md) |
 | Migrazione WhatsApp | [WHATSAPP_MIGRATION.md](docs/WHATSAPP_MIGRATION.md) |
 | Sicurezza | [SECURITY.md](SECURITY.md) |
-| Licenza e distribuzione | [LICENSE.md](LICENSE.md) · [OPEN_SOURCE_READINESS.md](docs/OPEN_SOURCE_READINESS.md) |
+| Licenza | [LICENSE.md](LICENSE.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
-| CI | [ci.yml](.github/workflows/ci.yml) · [prerelease.yml](.github/workflows/prerelease.yml) |
+| CI | [ci.yml](.github/workflows/ci.yml) · [release.yml](.github/workflows/release.yml) |

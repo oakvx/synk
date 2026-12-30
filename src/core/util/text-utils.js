@@ -4,10 +4,6 @@ export function escapeReg(s) {
   return (s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function listToOptions(arr) {
-  return arr.map((v, i) => `${i + 1}) ${v}`).join("\n");
-}
-
 export function simpleNorm(s) {
   return (s || "")
     .toLowerCase()

@@ -1,127 +1,40 @@
-# Releases automatiche di synk (versione RC)
+# Release, aggiornamento e ripristino
 
-## Stato
+## 1. Pubblicare una versione
 
-Il repository `oakvx/synk` è **pubblico** e il workflow
-[Prerelease and Weekly Release](.github/workflows/prerelease.yml) pubblica
-ora **due tipologie di pacchetti**, sempre dopo la suite CI completa:
+Le release si pubblicano **solo a mano**. Un push su `master` esegue la CI e non pubblica nulla.
 
-1. **Ogni commit che arriva a `master`:** una **GitHub Prerelease pubblica**,
-   con tag univoco `v1.3.0-rc.1-commit.<SHA40>`. Ogni commit rimane
-   identificabile e i tag **non vengono spostati**. Le PR non pubblicano
-   release: la pubblicazione avviene dopo il merge, con il push su `master`.
-2. **Ogni lunedì alle 06:17 UTC:** una **GitHub Release settimanale pubblica**
-   con tag `v1.3.0-rc.1-weekly.AAAAwSS` (settimana ISO, per esempio
-   `2026w46`). Funziona **anche senza commit nuovi**: prende l'ultimo
-   commit del branch predefinito al momento dello schedule. Un tentativo
-   successivo nella stessa settimana non crea duplicati o sposta il tag.
-
-Le pubblicazioni avvengono automaticamente; **non** sono semplici bozze.
-La settimana è calcolata in UTC/ISO per evitare doppioni anche quando
-GitHub ritarda una run oltre la mezzanotte. GitHub può ritardare o omettere
-esecuzioni `schedule` per carico o disattivarle dopo 60 giorni di inattività
-di un repository pubblico.
-
-**La release settimanale non è una versione stabile:** il software resta
-`1.3.0-rc.1` e non ha completato il collaudo su Windows reale con
-WhatsApp/Google Calendar, né la revisione di tutte le dipendenze.
-La release settimanale viene pubblicata come GitHub Release normale,
-ma il titolo e le note riportano *SOLO COLLAUDO* e `--latest=false`
-impedisce di indicarla come "Latest". L'automazione **non incrementa**
-`package.json`, non pubblica npm, non genera EXE o immagini Docker
-distribuite e non rilascia file di attivazione.
-
-## Regole prima della pubblicazione
-
-Il job di pubblicazione dipende da `checks`, che richiama
-`.github/workflows/ci.yml`. Deve concludersi con successo **tutta** la CI:
-
-- Node.js 22/24 (sintassi,  test, compatibilità del provider).
-- PHP 8.3 e PostgreSQL 16, test di integrazione e backup/restore sintetici.
-- Windows PowerShell 5.1/7, ZIP, preflight e protezione dei file privati.
-- Build Docker bot/dashboard, test Apache, doctor offline e guardrail.
-- Audit delle dipendenze: blocca il rilascio per risultati assenti o rilievi
-  **critici**. Rilievi elevati/moderati rimangono aperti e **non**
-  sono autorizzazione all'uso reale.
-
-Solo se la CI passa, il job:
-
-1. Esegue `npm ci` e `npm run release:package` sul commit dell'evento.
-2. Verifica struttura dell'archivio, SHA256 e `RELEASE-MANIFEST.json`.
-3. Impone `sourceCommit === GITHUB_SHA` e `sourceDirty === false`.
-4. Carica gli artifact temporanei dell'esecuzione (30 giorni).
-5. Crea una GitHub Prerelease o una Release settimanale **pubblica**.
-   ZIP, checksum e manifest sono gli unici allegati pubblicati;
-   un tag esistente con commit/stato differenti blocca la procedura.
-
-La workflow non usa `concurrency` con cancellazione o sostituzione dei
-job in attesa: commit ravvicinati devono poter pubblicare ciascuno la
-propria prerelease. I tag sono immutabili e gli eventuali rerun
-identici sono idempotenti; il workflow non usa `--clobber` o
-`git push --force` per sostituire asset precedenti.
-
-**Non è un deployment automatico sui PC dei saloni:** viene prodotto
-un download pubblico, non viene modificata alcuna installazione locale.
-
-## Esecuzione manuale
-
-Aprire **GitHub → Actions → Prerelease and Weekly Release → Run workflow**,
-selezionando `master`. Il parametro `publication` offre:
+1. Aggiornare la versione: `npm version X.Y.Z --no-git-tag-version --ignore-scripts`, poi `CHANGELOG.md` e i titoli di `LEGGIMI.txt`, `PRIMO_AVVIO.txt`, `COLLAUDO.md` e README.
+2. Unire su `master` con la CI verde.
+3. GitHub → Actions → [Release](.github/workflows/release.yml) → Run workflow, da `master`:
 
 | Modalità | Risultato |
 | --- | --- |
-| `artifacts-only` (predefinita) | Esegue i test e genera solo l'artifact CI, senza release |
-| `commit-prerelease` | Pubblica una prerelease del commit scelto, se non esiste già |
-| `weekly-release` | Pubblica la Release della settimana ISO corrente, se non esiste già |
-| `draft-rc` | Crea la bozza non pubblica del tag canonico `v1.3.0-rc.1` |
+| `artifacts-only` (predefinita) | Test e pacchetto scaricabile dall'esecuzione, nessuna release |
+| `draft` | Bozza `vX.Y.Z`, da rileggere e pubblicare da GitHub |
+| `release` | Release pubblica `vX.Y.Z`, indicata come Latest |
 
-La pubblicazione manuale è permessa **solo da `master`**; una build
-`artifacts-only` può essere eseguita anche da un branch diverso.
-Se si ripete la pubblicazione di un tag già esistente con un commit
-diverso, l'operazione fallisce senza cambiare il tag originario.
+Una versione `X.Y.Z-rc.N` viene sempre segnata come prerelease. Un tag pubblicato non si sposta e non si sovrascrive: per correggere si pubblica una versione nuova. Il workflow si ferma se fallisce un test, se l'audit trova un rilievo critico o se il pacchetto non corrisponde al commit.
 
-## Artifact e checksum
+## 2. Che cosa contiene
 
-Gli allegati sono:
+- `synk-X.Y.Z.zip` — ZIP piatto con launcher, bot, dashboard, Docker/Compose, guide e licenza.
+- `synk-X.Y.Z.zip.sha256` — checksum: controlla l'integrità, **non è una firma**.
+- `RELEASE-MANIFEST.json` — commit e hash di ogni file.
 
-- `synk-1.3.0-rc.1.zip` — ZIP piatto, con
-  `INSTALLA_SYNK.bat`, `AVVIA_SYNK.bat`, dashboard,
-  Docker/Compose, `PRIMO_AVVIO.txt` e documenti di collaudo.
-- `synk-1.3.0-rc.1.zip.sha256` — checksum dell'archivio.
-- `RELEASE-MANIFEST.json` — file, hash, commit e stato sorgenti.
+Il pacchetto segue una allowlist (`scripts/release/layout.mjs`) che esclude `.git`, `.env`, `setup/config.json`, `runtime/`, `secrets/`, sessioni e database. Un pacchetto pubblicato è scaricabile da chiunque, ma usarlo richiede la licenza a pagamento e il file di attivazione: vedi [LICENSE.md](LICENSE.md). Chiavi e licenze firmate restano fuori dal repository.
 
-Il checksum controlla l'integrità, **non costituisce una firma
-di autenticità**. Il pacchetto segue una allowlist che esclude
-`.git`, `.env`, `setup/config.json`, `runtime/`, `secrets/`,
-sessioni, database, file di clienti e dipendenze di sviluppo.
-
-Per generare localmente un pacchetto di prova:
+## 3. Generare il pacchetto in locale
 
 ```sh
 npm ci --ignore-scripts
-npm run check
-npm test
 npm run audit:release
 npm run release:package
-node scripts/release/archive.mjs artifacts/synk-1.3.0-rc.1.zip
-(cd artifacts && sha256sum --check synk-1.3.0-rc.1.zip.sha256)
 ```
 
-Per gli aggiornamenti di versione, sincronizzare il lockfile e verificare
-i test prima del merge. Una nuova RC può essere preparata con
-`npm version 1.2.0-rc.7 --no-git-tag-version --ignore-scripts`, poi
-revisionando changelog, licenze e codice. La pubblicazione settimanale
-non sostituisce una promozione stabile dopo collaudo.
+I file finiscono in `artifacts/`.
 
-**Licenza:** software proprietario/source-available. L'uso privato
-non commerciale è consentito nei termini di `LICENSE.md`, mentre l'uso
-commerciale e nei saloni richiede un accordo scritto salvo diversa
-autorizzazione. Pubblicare pacchetti non concede diritti commerciali
-automatici. Le chiavi e i file di licenza firmati vanno sempre
-gestiti fuori dal repository e dalla release.
-
-
-## 4. Installazione e aggiornamento di prova
+## 4. Installazione e aggiornamento
 
 Estrarre tutto in una cartella Windows locale dedicata e fissa (evitare cartelle
 condivise o sincronizzate). `INSTALLA_SYNK.bat` apre il menu: Invio avvia
@@ -173,25 +86,12 @@ conservare la password dashboard nel gestore password dell'attività. Lo script 
 rimpiazza una configurazione privata esistente. Docker Desktop deve essere
 attivo, con motore Linux/WSL2 e avvio dopo il login Windows.
 
-**Cambio launcher rispetto alle RC precedenti:** la nuova distribuzione espone
-soltanto `INSTALLA_SYNK.bat` (setup e strumenti) e `AVVIA_SYNK.bat` (uso
-quotidiano). Il motore PowerShell di avvio e' uno solo:
-`strumenti/avvio.ps1`. Non ci sono piu' `INSTALLA_UNA_VOLTA.bat`,
-`APRI_SYNK.bat` o `strumenti/avvia.ps1` nel nuovo ZIP.
-Un collegamento di autostart creato dalla precedente versione e' riconosciuto
-come `legacy`: dal menu l'opzione 6 permette di aggiornarlo con consenso e
-l'opzione 7 di disabilitarlo. Collegamenti sconosciuti non sono modificati.
-
-**Attenzione agli aggiornamenti in-place dalle RC precedenti:** il vecchio
-updater ha una allowlist che non riconosce `INSTALLA_SYNK.bat` e puo'
-rifiutare questo ZIP prima di effettuare modifiche. Inoltre la copia
-incrementale non cancella i vecchi launcher di una installazione esistente.
-Non eliminare cartelle, volumi o dati e non aggirare il controllo manifest:
-una installazione gia' configurata richiede una **migrazione tecnica assistita**
-con backup e verifica di runtime/credenziali, PostgreSQL, sessione WhatsApp e
-collegamenti Windows. Il pacchetto con i due nuovi file e' destinato anzitutto
-alle **nuove installazioni di collaudo**; per le precedenti serve un rilascio
-di transizione o una procedura di migrazione testata.
+**Da una versione 1.x-rc:** il vecchio updater rifiuta questo ZIP, perché non
+riconosce né il numero di versione stabile né i nuovi launcher. Non eliminare
+cartelle, volumi o dati e non aggirare il controllo: serve una migrazione
+assistita, con backup e verifica di credenziali, PostgreSQL, sessione WhatsApp
+e collegamenti Windows. Un vecchio collegamento di autostart compare come
+`legacy`: dal menu si aggiorna con l'opzione 6 o si toglie con la 7.
 
 Per aggiornare: avviare `AGGIORNA_SYNK_TECNICO.bat`, indicare ZIP e SHA256 ottenuto
 dal canale ufficiale e confermare. Lo script convalida il manifest prima di

@@ -7,7 +7,7 @@ import json
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCUMENTS = [ROOT / 'README.md', ROOT / 'docs/OPEN_SOURCE_READINESS.md', ROOT / 'docs/brand/README.md', ROOT / 'docs/WHATSAPP_MIGRATION.md', ROOT / 'deploy/PRIMI_PASSI.md', ROOT / 'docs/PLUG_AND_PLAY.md', ROOT / 'docs/README.md', ROOT / 'docs/history/README.md', ROOT / 'docs/history/REPORT_RICOSTRUZIONE_RC6.md']
+DOCUMENTS = [ROOT / name for name in ('README.md', 'LICENSE.md', 'SECURITY.md', 'RELEASE.md', 'docs/README.md', 'docs/brand/README.md', 'docs/WHATSAPP_MIGRATION.md', 'deploy/PRIMI_PASSI.md')]
 ASSETS = ROOT / 'assets'
 IMAGES = ROOT / 'docs/assets'
 checks = 0
@@ -66,12 +66,14 @@ check(bool(re.search(r'\bnon\s+(?:è\s+)?open\s+source\b', readme, re.I)), 'Chos
 check('fixture sintetiche' in readme, 'Rendered previews must disclose synthetic data')
 check('non un badge live' in readme or 'non è un badge live' in readme, 'CI/audit snapshot must not look live')
 license_text = (ROOT / 'LICENSE.md').read_text(encoding='utf-8')
-check('non è una licenza open source' in license_text, 'Custom license must not be presented as open source')
-check('uso privato non commerciale gratuito' in license_text, 'Private noncommercial permission missing')
-check('persona fisica' in license_text, 'Private-use scope must be explicit')
-check('accordo commerciale scritto' in license_text and 'a titolo oneroso' in license_text, 'Non-private commercial agreement missing')
-check('prezzi o percentuali automatici' in license_text, 'Do not invent royalties/prices')
-check('rilascio manuale' in readme and 'attivazione firmata' in readme, 'Signed activation and manual issuance must remain explicit')
+check('Non è una licenza open source' in license_text, 'Custom license must not be presented as open source')
+check('Ogni uso di synk richiede una licenza a pagamento, sottoscritta con il titolare' in license_text, 'Paid signed license for every use missing')
+check('Non esiste un uso gratuito' in license_text and 'non esiste un uso gratuito' in readme.lower(), 'License and README must both exclude free use')
+check('file di attivazione firmato' in readme, 'Signed activation must remain explicit')
+for name in ('README.md', 'LEGGIMI.txt', 'PRIMO_AVVIO.txt', 'deploy/PRIMI_PASSI.md', '.github/release-notes.md', 'index.html', 'SECURITY.md'):
+    text = (ROOT / name).read_text(encoding='utf-8')
+    check('a pagamento per tutti' in text, f'{name}: paid license not stated')
+    check(not re.search(r'(?:uso|privat\w+)[^.\n]{0,60}gratuit[oa]\b', text.replace('Non esiste un uso gratuito', ''), re.I), f'{name}: old free private use still mentioned')
 check('github/stars/oakvx/synk' in readme, 'GitHub badges must target this repository')
 check('visitor-badge.laobi.icu' not in readme or 'non** equivale' in readme or 'non equivale' in readme, 'If reintroduced, external visit counter must not masquerade as official traffic')
 package = json.loads((ROOT / 'package.json').read_text())

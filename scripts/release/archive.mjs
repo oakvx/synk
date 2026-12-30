@@ -11,7 +11,7 @@ export function createArchive(files,metadata) {
     if(!isReleasePath(name))throw new Error('Unsafe package entry: '+name);
     return [name,sha256(files[name])];
   }));
-  const manifest={format:1,version:metadata.version,kind:'reconstructed-prerelease',requiresRealWorldValidation:true,
+  const manifest={format:1,version:metadata.version,kind:'synk-release',requiresRealWorldValidation:true,
     sourceCommit:metadata.sourceCommit,sourceDirty:Boolean(metadata.sourceDirty),files:hashes};
   const entries={...files,'RELEASE-MANIFEST.json':strToU8(JSON.stringify(manifest,null,2)+'\n')};
   const zipInput=Object.fromEntries(Object.keys(entries).sort().map(name=>[name,[entries[name],{mtime:new Date(2000,0,1,0,0,0),os:3,attrs:0o100644<<16}]]));
@@ -32,7 +32,7 @@ export function verifyArchive(bytes) {
   }});
   if(!entries['RELEASE-MANIFEST.json'])throw new Error('Manifest missing.');
   const manifest=JSON.parse(strFromU8(entries['RELEASE-MANIFEST.json']));
-  if(manifest.format!==1||!/^\d+\.\d+\.\d+-rc\.\d+$/.test(manifest.version)||manifest.requiresRealWorldValidation!==true||manifest.kind!=='reconstructed-prerelease'||typeof manifest.sourceDirty!=='boolean'||!/^[a-f0-9]{40}$/.test(manifest.sourceCommit)||!manifest.files||Array.isArray(manifest.files))throw new Error('Invalid prerelease manifest.');
+  if(manifest.format!==1||!/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(manifest.version)||manifest.requiresRealWorldValidation!==true||manifest.kind!=='synk-release'||typeof manifest.sourceDirty!=='boolean'||!/^[a-f0-9]{40}$/.test(manifest.sourceCommit)||!manifest.files||Array.isArray(manifest.files))throw new Error('Invalid release manifest.');
   const actual=Object.keys(entries).filter(n=>n!=='RELEASE-MANIFEST.json').sort();
   const declared=Object.keys(manifest.files).sort();
   if(JSON.stringify(actual)!==JSON.stringify(declared))throw new Error('Unexpected/missing archive files.');

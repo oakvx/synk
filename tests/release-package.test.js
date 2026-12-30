@@ -18,7 +18,7 @@ test('release archive is flat, complete and versioned with per-file hashes',()=>
   const entries=unzipSync(archive);
   for(const name of requiredFiles)assert.ok(entries[name],name);
   assert.equal(manifest.requiresRealWorldValidation,true);
-  assert.equal(manifest.kind,'reconstructed-prerelease');
+  assert.equal(manifest.kind,'synk-release');
   assert.equal(entries['synk/src/index.js'],undefined);
 });
 test('release generation is deterministic for identical source and provenance',()=>{
