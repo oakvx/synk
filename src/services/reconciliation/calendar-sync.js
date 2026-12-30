@@ -17,6 +17,8 @@ export async function applyCalendarChange(db, change, calendarId) {
   if (!change) return { status: 'ignored' };
   await db.query('BEGIN');
   try {
+    // Il registro dell'agenda deve dire che la modifica arriva da Google, non dal bot.
+    await db.query("SELECT set_config('synk.actor','google',true)");
     const match = await db.query(`SELECT a.appointment_id, a.start_time, a.end_time, a.status
       FROM public.appointment_calendar ac JOIN public.appointments a ON a.appointment_id=ac.appointment_id
       WHERE ac.event_id=$1 AND ac.calendar_id=$2 FOR UPDATE OF a`, [change.eventId, calendarId]);

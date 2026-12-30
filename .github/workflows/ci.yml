@@ -129,6 +129,8 @@ jobs:
             ./tests/windows-ownership.test.ps1
             ./tests/windows-technical-safety.test.ps1
             ./tests/windows-autostart.test.ps1
+            ./tests/windows-phones.test.ps1
+            ./tests/windows-guide.test.ps1
             ./tests/windows-support.test.ps1
             ./tests/windows-menu.test.ps1
           }

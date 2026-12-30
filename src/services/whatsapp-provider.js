@@ -223,6 +223,8 @@ export function createWhatsAppClient({ env = process.env, status = {}, logger = 
         throw providerError('WHATSAPP_SEND_UNCONFIRMED', 'unknown');
       }
     },
+    /** Il numero collegato, solo cifre: a quello non si mandano avvisi, li leggerebbe da solo. */
+    ownNumber() { return /^\d{5,20}$/.test(String(native.info?.wid?.user ?? '')) ? String(native.info.wid.user) : null; },
     /** Messaggi non letti scritti dopo `since`, passati come se arrivassero adesso e in ordine. */
     async replayUnread({ since, perChat = 20 }) {
       if (!canReceive()) return 0;

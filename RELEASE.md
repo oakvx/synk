@@ -37,14 +37,14 @@ I file finiscono in `artifacts/`.
 ## 4. Installazione e aggiornamento
 
 Estrarre tutto in una cartella Windows locale dedicata e fissa (evitare cartelle
-condivise o sincronizzate). `INSTALLA_SYNK.bat` apre il menu: Invio avvia
-il wizard per team, servizi e orari, importazione dei tre file privati e
-configurazione CALENDAR_ID/APP_HWID. Non servono JSON manuali o Node/PHP sul PC.
+condivise o sincronizzate). `INSTALLA_SYNK.bat` apre la guida nel browser:
+squadra, servizi e orari, i tre file privati, CALENDAR_ID/APP_HWID e password. Non
+servono JSON manuali o Node/PHP sul PC. `INSTALLA_SYNK.bat tecnico` apre la console.
 Il doctor Docker è read-only, senza rete o dipendenze avviate e usa il verificatore
 di produzione prima del bootstrap. Il bootstrap verifica realmente firma e HWID.
 `deploy/PRIMI_PASSI.md` è incluso nello ZIP e nei percorsi già consentiti dall'updater.
 
-Il menu include diagnostica, finestra password mascherata, report assistenza
+La console include diagnostica, finestra password mascherata, report assistenza
 locale status-only e autostart per utente opt-in dopo login. Il report non carica
 nulla e non contiene log grezzi/segreti. La finestra non cancella cronologia
 appunti/cloud Windows. Il recupero del file iniziale e la correzione dei file
@@ -85,6 +85,12 @@ mai ruotando alla cieca una password di database esistente:
 conservare la password dashboard nel gestore password dell'attività. Lo script non
 rimpiazza una configurazione privata esistente. Docker Desktop deve essere
 attivo, con motore Linux/WSL2 e avvio dopo il login Windows.
+
+**Dalla 1.3.0 alla 1.4.0:** si aggiorna con `AGGIORNA_SYNK_TECNICO.bat`. Lo schema
+aggiunge solo tabelle nuove. Chi ha già appuntamenti non rivede la pagina iniziale.
+I telefoni restano chiusi finché non si apre l'ingresso dalla guida. Il vecchio
+collegamento di accensione automatica continua a funzionare: riattivandolo dalla
+guida viene sostituito con quello senza finestra.
 
 **Da una versione 1.x-rc:** il vecchio updater rifiuta questo ZIP, perché non
 riconosce né il numero di versione stabile né i nuovi launcher. Non eliminare

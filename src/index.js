@@ -19,6 +19,7 @@ import { getSalonSettings } from './services/salon-settings.js';
 import { applySalonSettings } from './services/salon-profile.js';
 import { seedHolidayClosures } from './services/holiday-closures.js';
 import { pruneOldChatMessages } from './services/salon-operations.js';
+import { pruneAgendaEvents, sendTeamNotices } from './services/team-notices.js';
 import { createAlertMonitor, sendOperationalAlert, smtpSettings } from './services/anomaly-alerts.js';
 import { isCalendarPaused } from './services/calendar-maintenance.js';
 import { reconcileCalendarSagas } from './services/calendar-saga.js';
@@ -95,7 +96,7 @@ async function main() {
   const core = await import('./core/util.js');
   const status = { licenseStatus: 'valid', startedAt: Date.now(), online: false, qrDataUrl: null, qrUpdatedAt: 0,
     dbOnline: false, dbPool: db, lastError: null, lastCalendarRecoveryAt: null, lastInboundSyncAt: null,
-    lastInboundSyncStatus: 'disabled', queueSnapshot: null, whatsappSince: null, whatsappError: null, whatsappRetryAt: null };
+    lastInboundSyncStatus: 'disabled', queueSnapshot: null, whatsappNumber: null, whatsappSince: null, whatsappError: null, whatsappRetryAt: null };
   const actions = { sendText: null };
   const server = await startAdminServer(status, actions);
 
@@ -143,6 +144,7 @@ async function main() {
   every(HOUR, 'waitlist_prune', () => pruneWaitlist(db));
   every(24 * HOUR, 'holiday_closures', () => seedHolidayClosures(db), { now: true });
   every(24 * HOUR, 'chat_retention', () => pruneOldChatMessages(db, retentionDays), { now: true });
+  every(24 * HOUR, 'agenda_events_retention', () => pruneAgendaEvents(db), { now: true });
 
   const offerReleasedSlot = async ({ start, end, professionalId, serviceId }) => {
     if (!canMessage() || Date.parse(start) <= Date.now()) return;
@@ -258,6 +260,7 @@ async function main() {
       accepting = true;
       status.whatsappError = null;
       actions.sendText = whatsapp.sendText;
+      status.whatsappNumber = client.ownNumber?.() || null;
       log('info', 'WhatsApp pronto');
       try {
         const missed = await recoverMissedMessages({ db, client });
@@ -289,6 +292,12 @@ async function main() {
   every(5 * MINUTE, 'reminder_same_day', () => core.confirmAppointmentsTick(sendText, {
     leadMinutes: Number(process.env.CONFIRM_LEAD_MINUTES || 180), windowMinutes: 15, batchLimit: 50 }),
     { when: () => canMessage() && process.env.REMINDER_SAME_DAY !== '0' });
+
+  // A chi lavora qui: ognuno le novita' del suo ruolo, sul numero che ha confermato dal suo telefono.
+  every(20 * SECOND, 'team_notices', async () => {
+    const { sent } = await sendTeamNotices({ db, send: whatsapp.sendText, logger: log });
+    if (sent) count('team_notices_sent', sent);
+  }, { when: () => canMessage() && status.dbOnline });
 
   // Il riscaldamento dei modelli e' facoltativo e non deve ritardare il QR.
   void core.warmModels().catch(() => log('warn', 'Warm-up modelli AI non disponibile'));

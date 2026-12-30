@@ -13,7 +13,10 @@ import express from 'express';
 import {buildNotice,needsApproval} from './appointment-notices.js';
 import {readLiveFeed} from './live-feed.js';
 import {checkCalendarSlot} from './calendar-guard.js';
-import {getCalendarClient} from './gcal.js';
+import {getCalendarClient,getCalendarServiceEmail} from './gcal.js';
+import {checkCalendarAccess} from './calendar-access.js';
+import {sendTeamCode,confirmTeamCode} from './team-notices.js';
+import QRCode from 'qrcode';
 import {isCalendarPaused} from './calendar-maintenance.js';
 
 function tokenMatches(actual, expected) {
@@ -108,6 +111,30 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
       const code=error instanceof TypeError?400:(error.status===404||error.status===422?error.status:503);
       res.status(code).json({error:code===503?'calendar_unavailable':error.message});
     }
+  });
+
+  app.get('/api/calendar/access', async(_req,res)=>{
+    if(!state.dbPool)return res.status(503).json({error:'database_unavailable'});
+    try{res.json(await checkCalendarAccess({db:state.dbPool,calendar:await getCalendarClient(),shareWith:await getCalendarServiceEmail()}));}
+    catch{res.status(503).json({error:'calendar_unavailable'});}
+  });
+  // Il QR nasce qui dentro: l'invito di una persona non passa da siti che fanno QR.
+  app.post('/api/qr', async(req,res)=>{
+    const text=req.body?.text;
+    if(typeof text!=='string'||!text||text.length>300)return res.status(400).json({error:'invalid_qr_text'});
+    try{res.json({qr:await QRCode.toDataURL(text,{type:'image/png',errorCorrectionLevel:'M',margin:2,width:440})});}
+    catch{res.status(503).json({error:'qr_unavailable'});}
+  });
+  app.post('/api/team/code', async(req,res)=>{
+    if(!state.dbPool)return res.status(503).json({error:'database_unavailable'});
+    if(!state.online||typeof actions?.sendText!=='function')return res.status(503).json({error:'client_not_ready'});
+    try{res.json(await sendTeamCode(state.dbPool,{memberId:req.body?.memberId,phone:req.body?.phone,ownNumber:state.whatsappNumber},actions.sendText));}
+    catch(error){if(error?.status)return res.status(error.status).json({error:error.code});return undelivered(res,error);}
+  });
+  app.post('/api/team/code/confirm', async(req,res)=>{
+    if(!state.dbPool)return res.status(503).json({error:'database_unavailable'});
+    try{res.json(await confirmTeamCode(state.dbPool,{memberId:req.body?.memberId,code:req.body?.code}));}
+    catch(error){res.status(error?.status||503).json({error:error?.status?error.code:'team_code_unavailable'});}
   });
 
   // Authenticated operational API; never exposes clients or conversation contents.

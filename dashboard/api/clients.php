@@ -41,3 +41,11 @@ function synk_save_client(PDO $pdo, array $body, ?int $id = null): array {
     $pdo->commit();
     return ['id'=>$id,'phone'=>$phone];
 }
+
+function synk_search_clients(PDO $pdo, mixed $q, int $limit = 100): array {
+    if (!is_string($q) || strlen($q) > 80) throw new SynkHttpError(422, 'invalid_search');
+    $digits = preg_replace('/\D/', '', $q);
+    return synk_query($pdo, "SELECT c.client_id,c.full_name,(SELECT value FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS phone
+        FROM public.clients c WHERE c.full_name ILIKE ? OR (?<>'' AND EXISTS(SELECT 1 FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' AND k.value LIKE ?))
+        ORDER BY c.full_name,c.client_id LIMIT ?", ['%' . addcslashes($q, '%_\\') . '%', strlen($digits) >= 4 ? $digits : '', '%' . $digits . '%', $limit])->fetchAll();
+}

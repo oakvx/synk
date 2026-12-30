@@ -9,14 +9,13 @@ if ($route === '') {
     echo str_replace(['{{CSRF_TOKEN}}','{{VERSION}}'], [htmlspecialchars((string)$_SESSION['csrf'], ENT_QUOTES, 'UTF-8'),htmlspecialchars(synk_version(), ENT_QUOTES, 'UTF-8')], $html);
     exit;
 }
-$pdo = null;
-try {
+synk_api_run(static function() use ($route): never {
     // Legacy JSON/browser stores must never acknowledge a booking mutation.
     if (in_array($route, ['save_booking','update_booking','delete_booking','bookings_save','booking_create','booking_update','booking_delete'], true)) {
         json_response(['error'=>'legacy_booking_write_disabled_use_gestione_appuntamenti'],410);
     }
-    $reads = ['db_catalog','db_appointments','db_clients','db_datetime'];
-    $allowed = ['db_clients','db_client_create','db_client_update','db_catalog','db_appointments','db_datetime','db_service_save','db_professional_save','db_professional_services_save','db_appointment_save','db_appointment_cancel','db_appointment_delete'];
+    $reads = ['db_catalog','db_appointments','db_clients','db_datetime','db_team','db_agenda_log'];
+    $allowed = ['db_team','db_agenda_log','db_start_save','db_member_save','db_member_remove','db_member_alerts_off','db_pairing_create','db_device_remove','db_clients','db_client_create','db_client_update','db_catalog','db_appointments','db_datetime','db_service_save','db_professional_save','db_professional_services_save','db_appointment_save','db_appointment_cancel','db_appointment_delete'];
     if (!in_array($route, $allowed, true)) throw new SynkHttpError(404, 'route_not_found');
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $isRead = in_array($route, $reads, true);
@@ -29,120 +28,32 @@ try {
         json_response(['start'=>$start->format(DateTimeInterface::ATOM),'end'=>$end->format(DateTimeInterface::ATOM)]);
     }
     $pdo = synk_db();
+    synk_set_actor($pdo, 'pc');
     if ($route === 'db_catalog') json_response(synk_catalog($pdo));
     if ($route === 'db_appointments') json_response(synk_appointments($pdo, $_GET));
-    if ($route === 'db_clients') {
-        $q = $_GET['q'] ?? '';
-        if (!is_string($q) || strlen($q) > 80) throw new SynkHttpError(422, 'invalid_search');
-$digits = preg_replace('/\D/', '', $q);
-        json_response(['clients'=>synk_query($pdo, "SELECT c.client_id,c.full_name,(SELECT value FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS phone
-            FROM public.clients c WHERE c.full_name ILIKE ? OR (?<>'' AND EXISTS(SELECT 1 FROM public.client_contacts k WHERE k.client_id=c.client_id AND k.type='phone' AND k.value LIKE ?))
-            ORDER BY c.full_name,c.client_id LIMIT 100", ['%' . addcslashes($q, '%_\\') . '%', strlen($digits) >= 4 ? $digits : '', '%' . $digits . '%'])->fetchAll()]);
-    }
+    if ($route === 'db_clients') json_response(['clients'=>synk_search_clients($pdo, $_GET['q'] ?? '')]);
     if ($route === 'db_client_create') json_response(synk_save_client($pdo, $body), 201);
     if ($route === 'db_client_update') json_response(synk_save_client($pdo, $body, synk_int($body['id'] ?? null, 'client_id')));
     if ($route === 'db_service_save') json_response(synk_save_service($pdo, $body));
     if ($route === 'db_professional_save') json_response(synk_save_professional($pdo, $body));
     if ($route === 'db_professional_services_save') json_response(synk_save_assignments($pdo, $body));
 
-    if ($route === 'db_appointment_save') {
-        assert_calendar_not_suspended();
-        $id = isset($body['id']) ? synk_int($body['id'], 'appointment_id') : null;
-        $proId = synk_int($body['professionalId'] ?? null, 'professional_id');
-        $clientId = synk_int($body['clientId'] ?? null, 'client_id');
-        $rawServices = $body['serviceIds'] ?? null;
-        if (!is_array($rawServices) || !array_is_list($rawServices) || count($rawServices) < 1 || count($rawServices) > 6) throw new SynkHttpError(422, 'select_one_to_six_services');
-        foreach ($rawServices as $value) synk_int($value, 'service_id');
-        $serviceIds = array_map('intval', $rawServices);
-        if (count(array_unique($serviceIds)) !== count($serviceIds)) throw new SynkHttpError(422, 'duplicate_service');
-        $startTime = synk_text($body['startTime'] ?? null, 'start_time', 40);
-        $startAt = synk_parse_appointment_datetime($startTime);
-        $startTime = $startAt->format(DateTimeInterface::ATOM);
-        if ($startAt->getTimestamp() < time() - 300) throw new SynkHttpError(422, 'appointment_must_be_future');
-        $pdo->beginTransaction();
-        // Serialize dashboard writers per professional. PostgreSQL's exclusion
-        // constraint also protects against bot/concurrent external DB writers.
-        synk_query($pdo, 'SELECT pg_advisory_xact_lock(?)', [$proId]);
-        $old = $id === null ? null : synk_existing_appointment($pdo, $id, $body['updatedAt'] ?? null);
-        if ($old && !in_array($old['status'], ['pending','confirmed'], true)) throw new SynkHttpError(409, 'only_active_appointments_can_be_edited');
-        if ($old) synk_assert_no_calendar_jobs($pdo, $old);
-        if (!synk_query($pdo, 'SELECT 1 FROM public.clients WHERE client_id=?', [$clientId])->fetchColumn()) throw new SynkHttpError(404, 'client_not_found');
-        $professional = synk_query($pdo, 'SELECT pe.email FROM public.professionals p JOIN public.professional_emails pe USING(professional_id) WHERE p.professional_id=? AND p.is_active=true ORDER BY pe.email LIMIT 1 FOR SHARE OF p', [$proId])->fetch();
-        if (!$professional) throw new SynkHttpError(422, 'professional_not_active_or_calendar_missing');
-        $totalMinutes = 0; $durations = [];
-        foreach ($serviceIds as $serviceId) {
-            $service = synk_query($pdo, 'SELECT COALESCE(d.duration_min,s.default_duration_min) AS minutes,s.buffer_after_min FROM public.services s JOIN public.professional_services ps USING(service_id) LEFT JOIN public.professional_service_durations d USING(professional_id,service_id) WHERE s.service_id=? AND ps.professional_id=? AND s.is_active=true FOR SHARE OF s,ps', [$serviceId,$proId])->fetch();
-            if (!$service) throw new SynkHttpError(422, 'trattamento_non_abilitato_per_operatrice');
-            $minutes = (int)$service['minutes']; $buffer = (int)$service['buffer_after_min'];
-            $totalMinutes += $minutes + $buffer;
-            $durations[$serviceId] = $minutes + $buffer;
-        }
-        if ($totalMinutes < 1 || $totalMinutes > 960) throw new SynkHttpError(422, 'invalid_total_duration');
-        $endAt = (new DateTimeImmutable('@' . ($startAt->getTimestamp() + $totalMinutes * 60)))->setTimezone(synk_timezone());
-        $endTime = $endAt->format(DateTimeInterface::ATOM);
-        synk_assert_open($pdo, $proId, $startAt, $endAt);
-        assert_external_calendar_available($proId, $startTime, $endTime, $id);
-        if ($old) {
-            synk_query($pdo, 'UPDATE public.appointments SET client_id=?,professional_id=?,service_id=?,start_time=?,end_time=?,updated_at=now() WHERE appointment_id=?', [$clientId,$proId,$serviceIds[0],$startTime,$endTime,$id]);
-            synk_query($pdo, 'DELETE FROM public.appointment_services WHERE appointment_id=?', [$id]);
-        } else {
-            $id = (int)synk_query($pdo, "INSERT INTO public.appointments(client_id,professional_id,service_id,start_time,end_time,status) VALUES(?,?,?,?,?,'confirmed') RETURNING appointment_id", [$clientId,$proId,$serviceIds[0],$startTime,$endTime])->fetchColumn();
-        }
-        foreach ($serviceIds as $order=>$serviceId) {
-            synk_query($pdo, 'INSERT INTO public.appointment_services(appointment_id,service_id,duration_min,sort_order) VALUES(?,?,?,?)', [$id,$serviceId,$durations[$serviceId],$order]);
-        }
-        $replaceEvent = !$old || (int)$old['professional_id'] !== $proId || (int)$old['client_id'] !== $clientId;
-        if ($replaceEvent) {
-            if ($old) enqueue_calendar_job($pdo, 'cancel', $old['event_id'], $old['calendar_id']);
-            $eventId = bin2hex(random_bytes(16)); $calendarId = $professional['email'];
-            synk_query($pdo, "INSERT INTO public.appointment_calendar(appointment_id,provider,event_id,calendar_id) VALUES(?,'gcal',?,?) ON CONFLICT(appointment_id) DO UPDATE SET event_id=EXCLUDED.event_id,calendar_id=EXCLUDED.calendar_id", [$id,$eventId,$calendarId]);
-            enqueue_calendar_job($pdo, 'create', $eventId, $calendarId, ['appointmentId'=>$id]);
-        } else {
-            enqueue_calendar_job($pdo, 'reschedule', $old['event_id'], $old['calendar_id'], ['start'=>$startTime,'end'=>$endTime]);
-            enqueue_calendar_job($pdo, 'update', $old['event_id'], $old['calendar_id'], ['appointmentId'=>$id]);
-        }
-        assert_calendar_not_suspended();
-        $pdo->commit(); json_response(['id'=>$id,'calendarStatus'=>'pending'], $old ? 200 : 201);
-    }
+    if ($route === 'db_team') json_response(synk_team($pdo));
+    if ($route === 'db_agenda_log') json_response(['events'=>synk_agenda_log($pdo, isset($_GET['appointment']) ? synk_int($_GET['appointment'], 'appointment_id') : null)]);
+    if ($route === 'db_start_save') json_response(synk_save_start($pdo, $body));
+    if ($route === 'db_member_save') json_response(synk_save_member($pdo, $body));
+    if ($route === 'db_member_remove') json_response(synk_remove_member($pdo, synk_int($body['id'] ?? null, 'member_id')));
+    if ($route === 'db_member_alerts_off') json_response(synk_member_alerts_off($pdo, synk_int($body['id'] ?? null, 'member_id')));
+    if ($route === 'db_pairing_create') json_response(synk_create_pairing($pdo, synk_int($body['id'] ?? null, 'member_id')), 201);
+    if ($route === 'db_device_remove') json_response(synk_remove_device($pdo, synk_int($body['id'] ?? null, 'device_id')));
 
-    if ($route === 'db_appointment_cancel') {
-        assert_calendar_not_suspended();
-        $id = synk_int($body['id'] ?? null, 'appointment_id');
-        $status = $body['status'] ?? 'cancelled';
-        if (!in_array($status, ['pending','confirmed','cancelled','completed','no_show'], true)) throw new SynkHttpError(422, 'invalid_status');
-        $pdo->beginTransaction();
-        $old = synk_existing_appointment($pdo, $id, $body['updatedAt'] ?? null);
-        synk_query($pdo, 'SELECT pg_advisory_xact_lock(?)', [(int)$old['professional_id']]);
-        if (in_array($old['status'], ['cancelled','canceled','annullato'], true)) {
-            // Cannot reactivate a cancelled appointment: new booking, new Calendar check.
-            if ($status !== 'cancelled') throw new SynkHttpError(409, 'Cannot reactivate a cancelled appointment');
-            $pdo->commit(); json_response(['ok'=>true]);
-        }
-        synk_assert_no_calendar_jobs($pdo, $old);
-        if (in_array($status, ['pending','confirmed'], true)) {
-            if (!in_array($old['status'], ['pending','confirmed'], true)) throw new SynkHttpError(409, 'create_a_new_appointment');
-            assert_external_calendar_available((int)$old['professional_id'], $old['start_time'], $old['end_time'], $id);
-        }
-        // Finito prima, o non si e' presentato nessuno: basta che l'ora d'inizio sia passata.
-        if (in_array($status, ['completed','no_show'], true) && strtotime($old['start_time']) > time()) throw new SynkHttpError(422, 'cannot_complete_future_appointment');
-        synk_query($pdo, 'UPDATE public.appointments SET status=?,updated_at=now() WHERE appointment_id=?', [$status,$id]);
-        if ($status === 'cancelled') {
-            $payload = ['start'=>$old['start_time'],'end'=>$old['end_time'],'professionalId'=>(int)$old['professional_id'],'serviceId'=>(int)$old['service_id']];
-            enqueue_calendar_job($pdo, 'cancel', $old['event_id'], $old['calendar_id'], $payload);
-        }
-        assert_calendar_not_suspended();
-        $pdo->commit(); json_response(['ok'=>true,'calendarStatus'=>$status === 'cancelled' ? 'pending' : 'synced']);
+    if ($route === 'db_appointment_save') {
+        $saved = synk_save_appointment($pdo, $body);
+        json_response(['id'=>$saved['id'],'calendarStatus'=>$saved['calendarStatus']], $saved['created'] ? 201 : 200);
     }
+    if ($route === 'db_appointment_cancel') json_response(synk_set_appointment_status($pdo, $body));
     if ($route === 'db_appointment_delete') {
         throw new SynkHttpError(410, 'delete_disabled_cancel_appointment_instead');
     }
     throw new SynkHttpError(404, 'route_not_found');
-} catch (Throwable $error) {
-    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
-    if ($error instanceof SynkHttpError) json_response(['error'=>$error->getMessage()], $error->status);
-    if ($error instanceof InvalidArgumentException) json_response(['error'=>$error->getMessage()], 422);
-    if ($error instanceof PDOException && in_array((string)$error->getCode(), ['23P01','23505','40001','40P01','55P03'], true)) json_response(['error'=>'conflict_reload_before_retry'], 409);
-    // Never log SQL, customer data, tokens or provider responses.
-    error_log('synk_dashboard_request_failed:' . get_class($error));
-    json_response(['error'=>'operation_unavailable'], 503);
-}
+});
