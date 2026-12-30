@@ -327,3 +327,64 @@ test('chi aggiorna riceve una domanda sola, nell’isola, e la risposta resta', 
   await page.press(page.byText('Lavoro da solo', page.$('islandAsk')));
   assert.deepEqual(page.requests.find(request => request.path === 'db_start_save').body, { mode: 'solo' });
 }));
+
+const rate = { from: '2026-10-20', to: '2026-12-14', hours: [9, 13, 14], days: [{ weekday: 1, cells: [100, null, 12] }, { weekday: 2, cells: [45, null, 0] }], fullest: { weekday: 1, half: 'mattina', percent: 100 }, emptiest: { weekday: 2, half: 'pomeriggio', percent: 0 } };
+const NUMBERS = { month: '2026-12', current: true, first: '2026-03', now: { kept: 1204, cancelled: 1, missed: 2, clients: 900, fresh: 1, value: 75.5, unpriced: 1, ahead: 6 }, before: { month: '2026-11', kept: 1210, cancelled: 3, missed: 1, clients: 880, fresh: 20 },
+  months: [{ month: '2026-11', kept: 1300, cancelled: 3, missed: 1 }, { month: '2026-12', kept: 1204, cancelled: 1, missed: 2 }], services: [...Array(9)].map((_, i) => ({ name: i ? `Servizio ${i}` : 'Taglio <img src=x>', count: 9 - i })), fill: rate };
+const numeri = (body, status = 200) => ({ path }) => (path.startsWith('/api/analytics') ? { status, body: typeof body === 'function' ? body(path) : structuredClone(body) } : undefined);
+
+test('numeri: il mese, il confronto alla stessa data, i servizi e il momento da riempire', () => withPage('#numeri', numeri(NUMBERS))(async page => {
+  assert.equal(page.requests.find(({ path }) => path.startsWith('/api/analytics')).path, '/api/analytics?month=2026-12');
+  assert.equal(page.document.querySelector('[data-page="numeri"]').getAttribute('aria-current'), 'page');
+  assert.deepEqual(page.all('.tile .figure').map(node => node.textContent), ['1204', '1', '2', '900']);
+  const [kept, cancelled, missed, clients] = page.all('.tile').map(node => node.textContent);
+  assert.match(kept, /6 in meno di novembre, alla stessa data\.6 altri già segnati da qui a fine mese/);
+  assert.match(cancelled, /Su 1207 segnati\.A novembre erano 3/); assert.match(missed, /A novembre era 1\./);
+  assert.match(clients, /1 nuovo, 899 già venuti prima/); assert.doesNotMatch(clients, /synk conta da/);
+  assert.match(page.$('numbersBody').textContent, /più pieno è lunedì mattina, al 100%. Quello da riempire è martedì pomeriggio, al 0%/);
+  assert.match(page.$('numbersBody').textContent, /circa 76\s€Non è l’incasso.*1 appuntamento non ha un prezzo e resta fuori/);
+  assert.equal(page.document.querySelector('#numbersBody img'), null, 'un nome non diventa codice');
+  assert.match(page.$('numbersBody').textContent, /E altri 2 servizi/);
+  assert.deepEqual(page.all('.heat tbody tr:nth-child(2) td').map(node => node.textContent), ['chiuso', 'chiuso']);
+  assert.equal(page.document.querySelector('.heat tbody td').textContent, '100%', 'il numero c’è anche senza passarci sopra');
+}));
+
+test('numeri: si cambia mese dal grafico e dalle frecce, mai nel futuro né prima dell’inizio', () => withPage('#numeri', numeri(path => ({ ...NUMBERS, month: path.slice(-7), current: path.endsWith('2026-12'), first: '2026-11' })))(async page => {
+  const [back, forward] = page.all('#numbersMonth button');
+  assert.deepEqual([back.disabled, forward.disabled], [false, true]);
+  await page.press(page.all('.column')[0]);
+  page.window.dispatchEvent(new page.window.Event('hashchange')); await settle();
+  assert.equal(page.window.location.hash, '#numeri/2026-11');
+  assert.equal(page.document.querySelector('#numbersMonth strong').textContent, 'Novembre 2026');
+  assert.deepEqual(page.all('#numbersMonth button').map(node => node.disabled), [true, false]);
+  assert.equal(page.document.querySelector('.column[aria-pressed="true"]').getAttribute('aria-label'), 'Novembre 2026: 1300 appuntamenti, 3 disdetti, 1 non venuto');
+  assert.doesNotMatch(page.document.querySelector('.tile').textContent, /stessa data|da qui a fine mese/);
+}));
+
+test('numeri: un indirizzo scritto male o nel futuro apre il mese in corso', async () => {
+  for (const hash of ['#numeri/2027-05', '#numeri/2026-13', "#numeri/2026-12'"]) await withPage(hash, numeri(NUMBERS))(async page => {
+    assert.equal(page.requests.find(({ path }) => path.startsWith('/api/analytics')).path, '/api/analytics?month=2026-12', hash);
+  });
+});
+
+test('numeri: all’inizio lo dice, e se il database non risponde non restano numeri vecchi', async () => {
+  await withPage('#numeri', numeri({ month: '2026-12', current: true, first: null }))(async page => assert.match(page.$('numbersBody').textContent, /cominciano dal primo appuntamento/));
+  await withPage('#numeri', numeri({ ...NUMBERS, first: '2026-12', months: NUMBERS.months.slice(1), before: { ...NUMBERS.before, kept: 0 }, services: [], fill: null, now: { ...NUMBERS.now, kept: 1, clients: 1, fresh: 1, unpriced: 1 } }))(async page => {
+    const text = page.$('numbersBody').textContent;
+    assert.match(text, /Tutti nuovi\.synk conta da dicembre 2026/); assert.match(text, /Dal mese prossimo/); assert.match(text, /Servono almeno un giorno/); assert.doesNotMatch(text, /novembre|incasso/);
+  });
+  let broken = false;
+  await withPage('#numeri', request => numeri(broken ? { error: 'analytics_unavailable' } : NUMBERS, broken ? 503 : 200)(request))(async page => {
+    assert.ok(page.all('.tile').length); broken = true;
+    await page.run('showPage("numeri/2026-11")');
+    assert.equal(page.all('.tile').length, 0); assert.match(page.$('pageError').textContent, /Non riesco a contare adesso/); assert.equal(page.$('numbersBody').hasAttribute('aria-busy'), false);
+  });
+});
+
+test('numeri: le percentuali si accendono con un pulsante e il cartellino si apre passandoci sopra', () => withPage('#numeri', numeri(NUMBERS))(async page => {
+  await page.press('Mostra le percentuali');
+  assert.ok(page.document.querySelector('.heat.show-values')); assert.ok(page.byText('Nascondi le percentuali'));
+  page.document.querySelector('.heat td[data-tip]').dispatchEvent(new page.window.Event('pointerover', { bubbles: true }));
+  assert.equal(page.$('tip').hidden, false); assert.equal(page.$('tip').textContent, 'pieno al 100%Lunedì dalle 9 alle 10');
+  page.document.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape' })); assert.equal(page.$('tip').hidden, true);
+}));

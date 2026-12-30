@@ -1,5 +1,5 @@
 import {readOnboardingStatus} from './onboarding-status.js';
-import { salonSnapshot, topServices } from './analytics.js';
+import { salonNumbers } from './analytics.js';
 import { getSalonSettings, setSalonSetting } from './salon-settings.js';
 import { salonProfile } from './salon-profile.js';
 import { addToWaitlist, withdrawFromWaitlist, listWaitlist, listWaitlistOptions } from './waitlist/waitlist.js';
@@ -140,8 +140,8 @@ export function createAdminApp(state, actions, { token = process.env.ADMIN_TOKEN
   // Authenticated operational API; never exposes clients or conversation contents.
   app.get('/api/analytics', async (req, res) => {
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
-    try { const [months,services] = await Promise.all([salonSnapshot(state.dbPool,{months:req.query.months}),topServices(state.dbPool,{months:req.query.months})]); res.json({months,services}); }
-    catch { res.status(503).json({error:'analytics_unavailable'}); }
+    try { res.json(await salonNumbers(state.dbPool,{month:req.query.month})); }
+    catch (error) { res.status(error?.code==='invalid_month'?422:503).json({error:error?.code==='invalid_month'?'invalid_month':'analytics_unavailable'}); }
   });
   app.get('/api/settings', async (_req,res) => {
     if (!state.dbPool) return res.status(503).json({error:'database_unavailable'});
