@@ -435,3 +435,142 @@ CREATE TABLE IF NOT EXISTS public.privacy_requests (
 );
 CREATE INDEX IF NOT EXISTS ix_privacy_requests_status
  ON public.privacy_requests(requested_at DESC) WHERE status<>'closed';
+
+-- synk 1.4 - chi lavora qui, i telefoni collegati e gli avvisi per ruolo.
+-- operatore = la sua agenda; banco = tutta l'agenda; titolare = tutta l'agenda e i problemi tecnici.
+CREATE TABLE IF NOT EXISTS public.team_members (
+  member_id BIGSERIAL PRIMARY KEY,
+  full_name TEXT NOT NULL CHECK (length(full_name) BETWEEN 1 AND 120),
+  role TEXT NOT NULL DEFAULT 'operatore' CHECK (role IN ('titolare','banco','operatore')),
+  professional_id BIGINT UNIQUE REFERENCES public.professionals(professional_id) ON DELETE CASCADE,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  -- Il numero vale solo dopo che la persona ha riscritto il codice ricevuto li' sopra.
+  whatsapp TEXT CHECK (whatsapp ~ '^[0-9]{8,15}$'),
+  notify BOOLEAN NOT NULL DEFAULT false,
+  notified_event_id BIGINT NOT NULL DEFAULT 0,
+  seen_event_id BIGINT NOT NULL DEFAULT 0,
+  check_whatsapp TEXT CHECK (check_whatsapp ~ '^[0-9]{8,15}$'),
+  check_hash CHAR(64),
+  check_attempts INTEGER NOT NULL DEFAULT 0,
+  check_sent INTEGER NOT NULL DEFAULT 0,
+  check_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (role <> 'operatore' OR professional_id IS NOT NULL),
+  CHECK (NOT notify OR whatsapp IS NOT NULL)
+);
+-- Del codice nel QR e della chiave del telefono resta solo l'impronta.
+CREATE TABLE IF NOT EXISTS public.team_pairings (
+  pairing_id BIGSERIAL PRIMARY KEY,
+  member_id BIGINT NOT NULL UNIQUE REFERENCES public.team_members(member_id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  code_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.team_devices (
+  device_id BIGSERIAL PRIMARY KEY,
+  member_id BIGINT NOT NULL REFERENCES public.team_members(member_id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  label TEXT NOT NULL DEFAULT 'Telefono' CHECK (length(label) <= 40),
+  -- Il telefono ricorda la chiave per questo indirizzo: se cambia va ricollegato.
+  host TEXT NOT NULL DEFAULT '' CHECK (length(host) <= 60),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_team_devices_member ON public.team_devices(member_id);
+
+-- Chi ha fatto cosa in agenda, e insieme la fonte degli avvisi a chi lavora.
+-- I nomi dei clienti non si copiano: si leggono dall'appuntamento.
+CREATE TABLE IF NOT EXISTS public.agenda_events (
+  event_id BIGSERIAL PRIMARY KEY,
+  happened_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  kind TEXT NOT NULL CHECK (kind IN ('created','requested','confirmed','declined','moved','changed','cancelled','completed','no_show','person_wanted','calendar_problem')),
+  source TEXT NOT NULL CHECK (source IN ('pc','telefono','whatsapp','google')),
+  member_id BIGINT REFERENCES public.team_members(member_id) ON DELETE SET NULL,
+  member_name TEXT,
+  appointment_id BIGINT REFERENCES public.appointments(appointment_id) ON DELETE CASCADE,
+  professional_id BIGINT,
+  previous_professional_id BIGINT,
+  start_time TIMESTAMPTZ,
+  previous_start_time TIMESTAMPTZ,
+  chat_id TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_agenda_events_time ON public.agenda_events(happened_at DESC);
+CREATE INDEX IF NOT EXISTS ix_agenda_events_appointment ON public.agenda_events(appointment_id,event_id);
+
+-- synk.actor lo imposta chi scrive: "pc", "telefono:<persona>", "google", "import". Senza, e' il bot su WhatsApp.
+CREATE OR REPLACE FUNCTION public.synk_add_event(event_kind TEXT, appt BIGINT, pro BIGINT, old_pro BIGINT, starts TIMESTAMPTZ, old_starts TIMESTAMPTZ, chat TEXT)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  actor TEXT := COALESCE(NULLIF(current_setting('synk.actor', true), ''), 'whatsapp');
+  who BIGINT := NULL;
+BEGIN
+  IF actor = 'import' THEN RETURN; END IF;
+  IF actor ~ '^telefono:[0-9]{1,18}$' THEN who := split_part(actor, ':', 2)::bigint; actor := 'telefono'; END IF;
+  IF event_kind = 'calendar_problem' THEN actor := 'google'; END IF;
+  IF actor NOT IN ('pc','telefono','whatsapp','google') THEN actor := 'whatsapp'; END IF;
+  INSERT INTO public.agenda_events(kind,source,member_id,member_name,appointment_id,professional_id,previous_professional_id,start_time,previous_start_time,chat_id)
+  SELECT event_kind,actor,m.member_id,COALESCE(p.full_name,m.full_name),appt,pro,old_pro,starts,old_starts,chat
+  FROM (SELECT 1) one LEFT JOIN public.team_members m ON m.member_id=who LEFT JOIN public.professionals p ON p.professional_id=m.professional_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.synk_appointment_event() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE kind TEXT := NULL;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.end_time > now() THEN kind := CASE lower(NEW.status) WHEN 'pending' THEN 'requested' WHEN 'confirmed' THEN 'created' END; END IF;
+    IF kind IS NOT NULL THEN PERFORM public.synk_add_event(kind,NEW.appointment_id,NEW.professional_id,NULL,NEW.start_time,NULL,NULL); END IF;
+    RETURN NULL;
+  END IF;
+  IF lower(NEW.status) IS DISTINCT FROM lower(OLD.status) THEN
+    kind := CASE lower(NEW.status)
+      WHEN 'confirmed' THEN 'confirmed'
+      WHEN 'cancelled' THEN CASE WHEN lower(OLD.status) = 'pending' THEN 'declined' ELSE 'cancelled' END
+      WHEN 'completed' THEN 'completed' WHEN 'no_show' THEN 'no_show' ELSE 'changed' END;
+  ELSIF NEW.start_time <> OLD.start_time OR NEW.professional_id IS DISTINCT FROM OLD.professional_id THEN kind := 'moved';
+  ELSIF NEW.end_time <> OLD.end_time OR NEW.client_id IS DISTINCT FROM OLD.client_id OR NEW.service_id IS DISTINCT FROM OLD.service_id THEN kind := 'changed';
+  END IF;
+  IF kind IS NOT NULL THEN
+    PERFORM public.synk_add_event(kind,NEW.appointment_id,NEW.professional_id,
+      CASE WHEN NEW.professional_id IS DISTINCT FROM OLD.professional_id THEN OLD.professional_id END,NEW.start_time,
+      CASE WHEN NEW.start_time <> OLD.start_time THEN OLD.start_time END,NULL);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER trg_appointment_event AFTER INSERT OR UPDATE ON public.appointments
+  FOR EACH ROW EXECUTE FUNCTION public.synk_appointment_event();
+
+CREATE OR REPLACE FUNCTION public.synk_handoff_event() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT (NEW.paused AND NEW.requested_by_client) THEN RETURN NULL; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.paused AND OLD.requested_by_client AND OLD.expires_at > now() THEN RETURN NULL; END IF;
+  END IF;
+  PERFORM public.synk_add_event('person_wanted',NULL,NULL,NULL,NULL,NULL,NEW.chat_id);
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER trg_handoff_event AFTER INSERT OR UPDATE ON public.chat_handoffs
+  FOR EACH ROW EXECUTE FUNCTION public.synk_handoff_event();
+
+CREATE OR REPLACE FUNCTION public.synk_calendar_event() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status = 'attention' AND OLD.status IS DISTINCT FROM 'attention' THEN
+    PERFORM public.synk_add_event('calendar_problem',(SELECT c.appointment_id FROM public.appointment_calendar c WHERE c.event_id=NEW.event_id LIMIT 1),NULL,NULL,NULL,NULL,NULL);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER trg_calendar_event AFTER UPDATE ON public.calendar_outbox
+  FOR EACH ROW EXECUTE FUNCTION public.synk_calendar_event();
+
+-- L'unico posto dove si decide chi sa cosa: lo leggono sia il telefono sia gli avvisi su WhatsApp.
+-- Nessuno riceve notizia di quello che ha fatto lui.
+CREATE OR REPLACE VIEW public.team_news AS
+SELECT m.member_id AS reader_id,e.*
+FROM public.team_members m JOIN public.agenda_events e ON e.happened_at >= m.created_at AND e.member_id IS DISTINCT FROM m.member_id
+WHERE m.is_active AND (
+  (m.professional_id IS NOT NULL AND m.professional_id IN (e.professional_id,e.previous_professional_id) AND e.kind IN ('created','confirmed','moved','changed','cancelled'))
+  OR (m.role IN ('titolare','banco') AND e.kind IN ('requested','person_wanted'))
+  OR (m.role = 'banco' AND e.kind IN ('moved','cancelled') AND e.source IN ('whatsapp','google'))
+  OR (m.role = 'titolare' AND e.kind = 'calendar_problem'));
