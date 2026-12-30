@@ -6,7 +6,7 @@
 
 Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su foglietti. synk risponde al cliente, trova un orario davvero libero, lo mette in agenda e su Google Calendar. Va bene per un'officina, un barbiere, uno studio, chi dà ripetizioni: servizi, persone e orari li decidi tu. Gira su un computer dell'attività, i dati restano lì.
 
-<img alt="Release" src="https://img.shields.io/badge/release-1.4.0-ee4b2b?style=flat-square&labelColor=000">
+<img alt="Release" src="https://img.shields.io/badge/release-1.5.0-ee4b2b?style=flat-square&labelColor=000">
 <img alt="Node.js 22/24" src="https://img.shields.io/badge/Node.js-22%20%2F%2024-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PHP 8.3" src="https://img.shields.io/badge/PHP-8.3-0b5c4b?style=flat-square&labelColor=000">
 <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-0b5c4b?style=flat-square&labelColor=000">
@@ -28,11 +28,14 @@ Chi lavora su appuntamento riceve le richieste su WhatsApp e le segna su fogliet
 - **Lo spillone** si riempie con i lavori finiti.
 - **Il bot** capisce «sabato mattina», «alle 4», «taglio e piega», «devo spostare», «avete posto oggi?». Se chiedono di una persona si ferma e ti avvisa.
 - **Ognuno ha la sua agenda sul telefono.** Inquadra un codice, entra dal Wi‑Fi dell'attività e vede i suoi appuntamenti. Gli avvisi su WhatsApp seguono il ruolo.
+- **I numeri del mese:** come va rispetto a quello prima, i servizi più richiesti e i momenti da riempire.
 - **Decidi tu:** puoi far passare da te ogni prenotazione, e quando sposti o disdici synk può avvisare il cliente.
 
 | Conversazioni | Versione scura |
 | --- | --- |
 | <img src="docs/assets/messaggi.webp" alt="Pagina dei messaggi con una prenotazione completa"> | <img src="docs/assets/agenda-scura.webp" alt="Agenda con i colori scuri"> |
+
+<p align="center"><img src="docs/assets/numeri.webp" width="100%" alt="Pagina Numeri: appuntamenti, disdetti, non venuti e clienti del mese, andamento mese per mese e servizi più richiesti."></p>
 
 Le schermate sono la dashboard vera con fixture sintetiche: non certificano un collegamento WhatsApp o Google Calendar funzionante. Marchio e immagini: [docs/brand](docs/brand/README.md).
 
@@ -69,6 +72,7 @@ Guida completa: [Primi passi](deploy/PRIMI_PASSI.md).
 - [Consistenza con Google Calendar](#consistenza-con-google-calendar)
 - [Messaggistica WhatsApp](#messaggistica-whatsapp)
 - [Squadra e telefoni](#squadra-e-telefoni)
+- [Numeri](#numeri)
 - [Scheduler e worker](#scheduler-e-worker)
 - [Configurazione](#configurazione)
 - [Privacy e sicurezza](#privacy-e-sicurezza)
@@ -220,6 +224,16 @@ stateDiagram-v2
 
 Come è fatto e quali rischi sono stati valutati: [docs/SQUADRA.md](docs/SQUADRA.md).
 
+## Numeri
+
+[`src/services/analytics.js`](src/services/analytics.js) conta gli appuntamenti in PostgreSQL a ogni apertura della pagina, senza tabelle in più.
+
+- **Fatti** sono gli appuntamenti già passati, esclusi disdetti, non venuti e richieste mai approvate.
+- **Confronto.** Un mese in corso si confronta con gli stessi giorni di quello prima.
+- **Quanto siete pieni.** Minuti occupati su minuti di lavoro nelle ultime otto settimane, con orari e squadra di adesso. Il consiglio compare da venti appuntamenti in su.
+- **Clienti nuovi.** Quelli mai visti da synk: nei primi mesi lo sono quasi tutti, e la pagina lo dice.
+- **Limiti.** La stima usa il listino di oggi, non è l'incasso. Niente nomi e niente confronti fra chi lavora. La vede chi entra nella dashboard dal computer, non dai telefoni.
+
 ## Scheduler e worker
 
 Tutti i cicli sono in `src/index.js`. I cicli di recupero e sync Calendar hanno guardie anti-rientro; outbox, sync, promemoria, conferme e follow-up sono sospesi quando il Calendar è in pausa (`isCalendarPaused`).
@@ -322,9 +336,9 @@ Una guida nel browser fa quasi tutto, ma servono Docker Desktop / WSL2, licenza 
 
 | Aspetto | Stato |
 | --- | --- |
-| Versione | `1.4.0` |
+| Versione | `1.5.0` |
 | Pacchetti | [GitHub Releases](https://github.com/oakvx/synk/releases), pubblicate a mano. [Procedura](RELEASE.md) |
-| Test (snapshot del 30 dicembre 2026) | 465 test Node, 95 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 12 squadra e telefoni, 7 database), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
+| Test (snapshot del 30 dicembre 2026) | 476 test Node, 100 di integrazione su PostgreSQL vero (59 conversazioni e processo del bot, 17 dashboard PHP, 12 squadra e telefoni, 7 database, 5 numeri), 25 controlli PHP: tutti superati. Non è un test sul PC di un'attività |
 | Copertura aggiuntiva | Setup Windows, checklist, diagnosi offline, backup/restore su DB sintetico |
 | Ancora da fare | Collaudo con WhatsApp, Google Calendar, SMTP, telefoni su una rete vera, Windows e procedure di ripristino reali |
 

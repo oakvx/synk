@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (30 dicembre 2026)
+
+### Numeri
+- **La pagina dei numeri è tornata.** Era uscita dalla dashboard con la 1.3.0-rc.1, e in quelle note non c'era scritto.
+- Appuntamenti, disdetti, non venuti, clienti nuovi e già venuti. Il mese in corso si confronta con quello prima **alla stessa data**.
+- Mese per mese fino a un anno, servizi più richiesti, e quanto siete pieni ora per ora: dice qual è il momento da riempire. Ferie, pause e chiusure non contano come ore vuote.
+- Stima a listino: è la somma dei prezzi dei servizi fatti, non l'incasso.
+- Solo totali, contati sul computer: niente nomi di clienti e niente confronti fra chi lavora. Dai telefoni non si raggiunge.
+
 ## 1.4.0 (30 dicembre 2026)
 
 ### Squadra e telefoni
