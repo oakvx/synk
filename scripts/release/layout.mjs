@@ -10,11 +10,12 @@ export const releaseFiles = [
 ];
 export const requiredFiles = [
   ...releaseFiles,'deploy/backup-loop.sh','src/index.js','src/licensing/license-verifier.js','scripts/db/schema.sql','scripts/deploy/bootstrap.mjs',
-  'dashboard.php','bridge.php','dashboard/view.html','assets/onest.woff2','assets/logo.svg','assets/synk.svg','assets/simbolo-su-nero.svg',
-  ...['theme','app','island','agenda','booking','messages','clients','waitlist','business','onboarding','settings','live'].map(name=>'dashboard/assets/'+name+'.js'),'dashboard/assets/app.css',
-  ...['bootstrap','datetime','queries','clients','mutations','router','calendar-outbox'].map(name=>'dashboard/api/'+name+'.php'),
-  ...['apache.conf','session.php','license-guard.php'].map(name=>'deploy/'+name),
-  ...['common','installa','configurazione','credenziali','ambiente','preflight','diagnostica','avvio','accesso','avvio-automatico','supporto','menu','aggiorna','ripristina','riattiva-calendar','attiva-ai','esporta-backup'].map(name=>'strumenti/'+name+'.ps1'),
+  'dashboard/view.html','dashboard/phone.html','dashboard/phone.php','deploy/compose.telefoni.yaml','assets/onest.woff2','assets/logo.svg','assets/synk.svg','assets/simbolo-su-nero.svg','assets/synk.ico',
+  ...['base','theme','app','island','start','team','phone','agenda','booking','messages','clients','waitlist','business','onboarding','settings','live'].map(name=>'dashboard/assets/'+name+'.js'),'dashboard/assets/app.css','dashboard/assets/phone.css',
+  ...['bootstrap','datetime','queries','clients','mutations','appointments','team','router','phone-router','calendar-outbox'].map(name=>'dashboard/api/'+name+'.php'),
+  ...['apache.conf','telefoni.conf','session.php','license-guard.php'].map(name=>'deploy/'+name),
+  ...['common','installa','configurazione','credenziali','ambiente','preflight','diagnostica','avvio','accesso','avvio-automatico','supporto','menu','aggiorna','ripristina','riattiva-calendar','attiva-ai','esporta-backup','telefoni','firewall','guida','guida-api','lavoro'].map(name=>'strumenti/'+name+'.ps1'),
+  ...['index.html','guida.js','guida.css'].map(name=>'strumenti/guida/'+name),
 ];
 const sensitiveBasenames = new Set(['.env','config.json','bookings.json','chatdb.json','session.data.json','license.txt','google-service-account.json']);
 export function isReleasePath(name) {
@@ -25,7 +26,7 @@ export function isReleasePath(name) {
   if (segments.some(s=>['node_modules','.git','runtime','secrets','.cache','artifacts','.wwebjs_auth','.wwebjs_cache'].includes(s.toLowerCase()))) return false;
   if (name.includes('/.env') || (segments.at(-1).startsWith('.') && name!=='.env.example' && name!=='.dockerignore')) return false;
   if (releaseFiles.includes(name)) return true;
-  const extensions = {src:/\.(js|mjs|cjs)$/,dashboard:/\.(js|css|html|php)$/,deploy:/\.(conf|php|sh)$/,assets:/\.(svg|png|jpg|jpeg|webp|woff2?)$/,strumenti:/\.ps1$/,scripts:/\.(js|mjs|cjs|sql)$/};
+  const extensions = {src:/\.(js|mjs|cjs)$/,dashboard:/\.(js|css|html|php)$/,deploy:/\.(conf|php|sh|yaml)$/,assets:/\.(svg|png|jpg|jpeg|webp|ico|woff2?)$/,strumenti:/(^strumenti\/[^/]+\.ps1|^strumenti\/guida\/[^/]+\.(html|js|css))$/,scripts:/\.(js|mjs|cjs|sql)$/};
   return Boolean(extensions[segments[0]]?.test(name));
 }
 export function collectReleaseFiles(root) {
