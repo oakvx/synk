@@ -1,4 +1,4 @@
-**Ognuno la sua agenda sul telefono, e un'installazione che si fa dal browser.** Tutte le novità sono in `CHANGELOG.md`.
+**Torna la pagina dei numeri:** come va il mese, i servizi più richiesti e i momenti da riempire. Tutte le novità sono in `CHANGELOG.md`.
 
 ### Licenza
 

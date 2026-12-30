@@ -86,6 +86,9 @@ conservare la password dashboard nel gestore password dell'attività. Lo script 
 rimpiazza una configurazione privata esistente. Docker Desktop deve essere
 attivo, con motore Linux/WSL2 e avvio dopo il login Windows.
 
+**Dalla 1.4.0 alla 1.5.0:** si aggiorna con `AGGIORNA_SYNK_TECNICO.bat`. Il database non
+cambia: la pagina Numeri conta gli appuntamenti che ci sono già.
+
 **Dalla 1.3.0 alla 1.4.0:** si aggiorna con `AGGIORNA_SYNK_TECNICO.bat`. Lo schema
 aggiunge solo tabelle nuove. Chi ha già appuntamenti non rivede la pagina iniziale.
 I telefoni restano chiusi finché non si apre l'ingresso dalla guida. Il vecchio

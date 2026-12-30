@@ -101,6 +101,7 @@ export async function build(write) {
     await shot('docs/assets/agenda.webp', desk, dashboard('agenda', { code: talk }));
     await shot('docs/assets/agenda-scura.webp', desk, dashboard('agenda', { theme: 'scuro' }));
     await shot('docs/assets/messaggi.webp', desk, dashboard('messaggi', { code: "document.querySelector('#chatList .row:nth-child(2)').click()" }));
+    await shot('docs/assets/numeri.webp', desk, dashboard('numeri'));
     await shot('docs/assets/telefono.webp', { width: 390, height: 780, scale: 2 }, dashboard('agenda'));
   } finally { await browser.close(); server.close(); }
 }

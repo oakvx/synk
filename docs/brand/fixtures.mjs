@@ -20,7 +20,17 @@ const appointments = Object.entries(week).flatMap(([date, count]) => day.slice(0
 const at = time => `2027-03-11T${time}:00+01:00`;
 const chat = (number, clientName, preview, time, extra = {}) => ({ chatId: `39333000${number}@c.us`, clientName, preview, lastActiveAt: at(time), paused: false, wantsHuman: false, ...extra });
 
+const past = [['2026-04', 96, 9, 3], ['2026-05', 118, 12, 4], ['2026-06', 131, 10, 2], ['2026-07', 142, 15, 5], ['2026-08', 61, 6, 1], ['2026-09', 137, 11, 4], ['2026-10', 149, 13, 3], ['2026-11', 154, 12, 2], ['2026-12', 128, 17, 4], ['2027-01', 139, 11, 3], ['2027-02', 158, 12, 2], ['2027-03', 63, 5, 1]];
+const full = [[62, 71, 55, 48, 88, 96], [74, 80, 61, 57, 93, 100], [81, 77, 66, 60, 97, 91], [58, 49, 52, 41, 86, 73], [44, 22, 38, 35, 79, null], [51, 18, 42, 39, 84, null], [63, 15, 47, 52, 90, null], [72, 26, 58, 61, 95, null], [66, 31, 49, 55, 82, null]];
+const numbers = {
+  month: '2027-03', current: true, first: '2026-04', now: { kept: 63, cancelled: 5, missed: 1, clients: 57, fresh: 14, value: 4815, unpriced: 0, ahead: 71 }, before: { month: '2027-02', kept: 57, cancelled: 6, missed: 1, clients: 51, fresh: 9 },
+  months: past.map(([month, kept, cancelled, missed]) => ({ month, kept, cancelled, missed })), services: [['Cambio gomme', 21], ['Tagliando', 16], ['Freni', 11], ['Revisione', 9], ['Diagnosi', 7], ['Batteria', 4]].map(([name, count]) => ({ name, count })),
+  fill: { from: '2027-01-14', to: '2027-03-10', hours: [8, 9, 10, 11, 14, 15, 16, 17, 18], days: [1, 2, 3, 4, 5, 6].map((weekday, i) => ({ weekday, cells: full.map(row => row[i]) })),
+    fullest: { weekday: 6, half: 'mattina', percent: 92 }, emptiest: { weekday: 2, half: 'pomeriggio', percent: 21 } },
+};
+
 export const RESPONSES = {
+  '/api/analytics': numbers,
   db_catalog: { services: services.map(([service_name, default_duration_min, base_price], i) => ({ service_id: i + 1, service_name, default_duration_min, buffer_after_min: 0, base_price, is_active: true, synonyms: '' })),
     professionals: pros.map(([full_name, mail], i) => ({ professional_id: i + 1, full_name, email: `${mail}@example.com`, is_active: true, days_off: '' })),
     assignments: pros.flatMap((_, pro) => services.map((service, id) => ({ professional_id: pro + 1, service_id: id + 1, duration_min: service[1] }))) },
