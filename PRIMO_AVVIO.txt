@@ -1,4 +1,4 @@
-SYNK 1.4.0 - PRIMO AVVIO
+SYNK 1.5.0 - PRIMO AVVIO
 ========================
 
 Prima di usarlo con clienti veri completa COLLAUDO.md su questo PC, con un
