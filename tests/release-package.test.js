@@ -21,6 +21,14 @@ test('release archive is flat, complete and versioned with per-file hashes',()=>
   assert.equal(manifest.kind,'synk-release');
   assert.equal(entries['synk/src/index.js'],undefined);
 });
+// Chi ha gia' synk lo aggiorna con l'aggiornatore che ha: se la release porta un percorso nuovo fuori
+// da quelli che conosce, la rifiuta tutta. Le cose nuove vanno dentro le cartelle che ci sono gia'.
+test('the updater shipped with 1.3.0 accepts every path of this release',()=>{
+  const known=['src','dashboard','deploy','assets','strumenti','scripts','dashboard.php','bridge.php','Dockerfile','Dockerfile.dashboard','compose.yaml','package.json','package-lock.json','.dockerignore','.env.example',
+    'PRIMO_AVVIO.txt','LEGGIMI.txt','LICENSE.md','SECURITY.md','COLLAUDO.md','RELEASE.md','CHANGELOG.md','AGGIORNA_SYNK_TECNICO.bat','ATTIVA_AI_LOCALE.bat','AVVIA_SYNK.bat','ESPORTA_BACKUP_CIFRATO_TECNICO.bat',
+    'INSTALLA_SYNK.bat','RIATTIVA_CALENDAR_TECNICO.bat','RIPRISTINA_BACKUP.bat','setup/config.example.json'];
+  assert.deepEqual(Object.keys(files).filter(name=>!known.some(item=>name===item||name.startsWith(item+'/'))),[]);
+});
 test('release generation is deterministic for identical source and provenance',()=>{
   const again=createArchive(files,metadata).archive;
   assert.deepEqual(again,archive);

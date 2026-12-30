@@ -1,0 +1,43 @@
+/* la guida: i passi e lo spillone a sinistra, un foglio alla volta a destra */
+.guide .layer[data-layer="nav"] { padding-right: 22px; gap: 4px; font-size: .97rem; }
+.guide .layer[data-layer="nav"] .island-logo { display: flex; }
+.guide main { display: grid; grid-template-columns: 15rem minmax(0, 46rem); gap: 2.5rem clamp(2rem, 6vw, 5.5rem); justify-content: center; }
+.guide main:has(> #side[hidden]) { grid-template-columns: minmax(0, 60rem); }
+.guide #page { display: grid; gap: 1.5rem; align-content: start; outline: 0; }
+.guide #page > .lead { margin: -.8rem 0 0; }
+.guide-side { position: sticky; top: var(--top); height: calc(100dvh - var(--top) - 1.4rem); display: flex; flex-direction: column; }
+.guide-side ol { list-style: none; display: grid; gap: 2px; margin-left: -.8rem; }
+.guide-side button { justify-content: flex-start; width: 100%; min-height: 2.3rem; padding: .2rem .8rem; border: 0; font-weight: 450; text-align: left; }
+.guide-side button[aria-current], .guide-side button[aria-current]:hover { background: var(--ink); color: var(--ground); font-weight: 650; }
+.guide-side button.is-done { font-weight: 650; } .guide-side button:disabled { opacity: .6; }
+
+.guide .next { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; } .guide .next .primary { min-height: 3.1rem; padding-inline: 1.9rem; font-size: 1.06rem; }
+.as-button { display: inline-flex; align-items: center; min-height: 2.6rem; padding: .4rem 1.15rem; border: 1.5px solid var(--ink); border-radius: 2rem; font-weight: 650; text-decoration: none; } .as-button:hover { background: var(--wash); }
+.trouble { padding: .8rem 1.1rem; background: var(--red); color: #000; font-weight: 600; }
+
+/* persone, servizi: una riga di carta per ognuno */
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: .8rem 1rem; align-items: end; padding-top: 1rem; border-top: 1px solid var(--line); } .entry:first-child { padding-top: 0; border-top: 0; }
+.entry.is-service { grid-template-columns: minmax(0, 1fr) 6.5rem 6.5rem auto; } .entry fieldset { grid-column: 1 / -1; }
+.entries { display: grid; gap: 1rem; }
+.week-hours { display: grid; gap: .1rem; } .week-hours > div { display: grid; grid-template-columns: 7rem 6.4rem 6.4rem minmax(0, 1fr); gap: .5rem .7rem; align-items: center; min-height: 3.5rem; border-top: 1px solid var(--line); } .week-hours > div:first-child { border-top: 0; }
+.week-hours .check { font-weight: 600; text-transform: capitalize; } .week-hours .break { display: flex; gap: .5rem; align-items: center; } .week-hours .break input { flex: 1 1 5.6rem; max-width: 6.4rem; } .week-hours input[type="time"] { padding-inline: .5rem .3rem; } .week-hours .break .quiet { padding-inline: .2rem; } .week-hours .quiet { justify-self: start; }
+
+/* un elenco che apre il foglio non ha bisogno della prima riga */
+.guide .paper > .rows:first-child > .row:first-child { border-top: 0; padding-top: 0; }
+
+/* dove si lasciano i file */
+.drop { position: relative; display: grid; justify-items: center; gap: .3rem; padding: 2rem 1.2rem; border: 2px dashed var(--edge); text-align: center; cursor: pointer; } .drop strong { font-size: 1.1rem; }
+.drop:hover, .drop.is-over { background: var(--wash); border-color: var(--ink); } .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .drop:focus-within { outline: 3px solid var(--red); outline-offset: 2px; }
+
+/* i lavori: un foglietto per passo, dritto quando e' fatto */
+.jobs { list-style: none; display: grid; gap: 8px; }
+.jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: baseline; padding: .9rem 1.2rem 1.05rem; background: var(--wash); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), 0 100%); }
+.jobs li strong { font-size: 1.08rem; } .jobs li small { grid-column: 1 / -1; } .jobs .is-done { background: #fff; color: #000; } .jobs .is-now { background: var(--butter); color: #000; } .jobs .is-stuck { background: var(--red); color: #000; } .jobs li:not([class]) { opacity: .6; } .jobs li[class] small { color: inherit; }
+.power { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 2rem; } .power .primary { min-height: 3.4rem; padding-inline: 2.2rem; font-size: 1.12rem; }
+.secret { font-weight: 700; font-size: 1.15rem; letter-spacing: .03em; }
+
+@media (max-width: 60rem) { .guide main { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; } .guide-side { position: static; height: auto; } .guide-side ol { display: flex; flex-wrap: wrap; } .guide-side li { flex: none; } .guide .spike { display: none; } }
+@media (max-width: 44rem) { .entry, .entry.is-service { grid-template-columns: minmax(0, 1fr); } .week-hours > div { grid-template-columns: 1fr 1fr; padding-block: .6rem; } .week-hours .check, .week-hours .break { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .jobs .is-now { animation: hand 2.4s ease-in-out infinite; } @keyframes hand { 50% { rotate: -.7deg; } }
+}
