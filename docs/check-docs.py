@@ -46,7 +46,7 @@ svgs = sorted(ASSETS.glob('*.svg'))
 expected = {'logo.svg', 'icona.svg', 'simbolo.svg', 'simbolo-su-nero.svg', 'synk.svg', 'synk-su-bianco.svg', 'synk-su-nero.svg'}
 check({asset.name for asset in svgs} == expected, 'assets/: rigenera il marchio con node docs/brand/build.mjs')
 previews = sorted(IMAGES.glob('*.webp'))
-check({asset.name for asset in IMAGES.iterdir()} == {'copertina.png', 'anteprima-social.png', 'marchio.png', 'schema.png', 'agenda.webp', 'agenda-scura.webp', 'messaggi.webp', 'telefono.webp'}, 'docs/assets: rigenera con --images')
+check({asset.name for asset in IMAGES.iterdir()} == {'copertina.png', 'anteprima-social.png', 'marchio.png', 'schema.png', 'agenda.webp', 'agenda-scura.webp', 'messaggi.webp', 'numeri.webp', 'telefono.webp'}, 'docs/assets: rigenera con --images')
 for asset in svgs:
     content = asset.read_text(encoding='utf-8')
     tree = ET.fromstring(content)
