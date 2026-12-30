@@ -11,7 +11,7 @@ function synk_catalog(PDO $pdo): array {
     ];
 }
 
-function synk_appointments(PDO $pdo, array $input): array {
+function synk_appointments(PDO $pdo, array $input, ?int $professionalId = null): array {
     $limit = synk_int($input['limit'] ?? 100, 'limit', 1, 1000);
     $mode = $input['mode'] ?? 'future';
     if (!in_array($mode, ['future','past','all'], true)) throw new SynkHttpError(422, 'invalid_filter');
@@ -25,6 +25,7 @@ function synk_appointments(PDO $pdo, array $input): array {
         $where .= $key === 'from' ? ' AND a.start_time >= ?' : ' AND a.start_time < ?';
         $params[] = ($key === 'from' ? $parsed : $parsed->modify('+1 day'))->format(DateTimeInterface::ATOM);
     }
+    if ($professionalId !== null) { $where .= ' AND a.professional_id = ?'; $params[] = $professionalId; }
     $order = $mode === 'past' ? 'DESC' : 'ASC';
     $sql = "SELECT a.*,c.full_name AS client_name,(SELECT value FROM public.client_contacts k WHERE k.client_id=a.client_id AND k.type='phone' ORDER BY value LIMIT 1) AS client_phone,p.full_name AS professional_name,ac.event_id,ac.calendar_id,
         COALESCE((SELECT json_agg(aps.service_id ORDER BY aps.sort_order,aps.service_id) FROM public.appointment_services aps WHERE aps.appointment_id=a.appointment_id),'[]'::json) AS service_ids,

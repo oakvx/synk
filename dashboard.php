@@ -37,4 +37,6 @@ require_once __DIR__ . '/dashboard/api/queries.php';
 require_once __DIR__ . '/dashboard/api/mutations.php';
 require_once __DIR__ . '/dashboard/api/clients.php';
 require_once __DIR__ . '/dashboard/api/calendar-outbox.php';
+require_once __DIR__ . '/dashboard/api/appointments.php';
+require_once __DIR__ . '/dashboard/api/team.php';
 require_once __DIR__ . '/dashboard/api/router.php';

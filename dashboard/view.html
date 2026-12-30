@@ -10,6 +10,7 @@
   <link rel="preload" href="/assets/onest.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/dashboard/assets/theme.js"></script>
   <link rel="stylesheet" href="/dashboard/assets/app.css">
+  <script defer src="/dashboard/assets/base.js"></script>
   <script defer src="/dashboard/assets/app.js"></script>
   <script defer src="/dashboard/assets/island.js"></script>
   <script defer src="/dashboard/assets/agenda.js"></script>
@@ -18,6 +19,8 @@
   <script defer src="/dashboard/assets/clients.js"></script>
   <script defer src="/dashboard/assets/waitlist.js"></script>
   <script defer src="/dashboard/assets/business.js"></script>
+  <script defer src="/dashboard/assets/team.js"></script>
+  <script defer src="/dashboard/assets/start.js"></script>
   <script defer src="/dashboard/assets/onboarding.js"></script>
   <script defer src="/dashboard/assets/settings.js"></script>
   <script defer src="/dashboard/assets/live.js"></script>
@@ -67,6 +70,18 @@
         <svg class="spike" id="spike" viewBox="0 0 200 330" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
       </aside>
       <div id="agendaBody" class="agenda-body"></div>
+    </section>
+
+    <section data-section="inizio" aria-label="Primi passi" hidden>
+      <header class="page-head"><h1>Benvenuto</h1></header>
+      <p class="lead">Quattro cose e synk comincia a lavorare. Resta acceso in sottofondo: questa pagina puoi chiuderla quando vuoi.</p>
+      <div class="sheets" id="startBody">
+        <article class="paper" id="startWhatsapp" aria-label="WhatsApp"></article>
+        <article class="paper" id="startCalendars" aria-label="Google Calendar"></article>
+        <article class="paper" id="startTeam" aria-label="Squadra"></article>
+        <article class="paper" id="startTry" aria-label="Prova"></article>
+      </div>
+      <div class="actions start-end"><button type="button" id="startDone" class="primary">Vai all’agenda</button></div>
     </section>
 
     <section data-section="messaggi" aria-label="Messaggi" hidden>
@@ -128,6 +143,7 @@
           <p><progress id="onboardingProgress" max="6" value="0"></progress> <strong id="onboardingSummary"></strong></p>
           <p id="onboardingMessage" role="status"></p>
           <div id="onboardingActions" class="actions"></div>
+          <p><a href="#inizio">Riapri la guida iniziale</a></p>
           <details><summary>Tutti i controlli</summary><div id="onboardingList" class="rows"></div></details>
         </article>
         <form class="paper form" id="settingsForm">

@@ -4,12 +4,6 @@ declare(strict_types=1);
 function synk_lock_professional(PDO $pdo, int $id): void {
     synk_query($pdo, 'SELECT pg_advisory_xact_lock(?)', [$id]);
 }
-function synk_existing_appointment(PDO $pdo, int $id, mixed $updatedAt): array {
-    $row = synk_query($pdo, 'SELECT a.*,ac.event_id,ac.calendar_id FROM public.appointments a LEFT JOIN public.appointment_calendar ac USING(appointment_id) WHERE a.appointment_id=? FOR UPDATE OF a', [$id])->fetch();
-    if (!$row) throw new SynkHttpError(404, 'appointment_not_found');
-    if (!is_string($updatedAt) || $updatedAt !== $row['updated_at']) throw new SynkHttpError(409, 'appointment_changed_reload');
-    return $row;
-}
 function synk_assert_open(PDO $pdo, int $proId, DateTimeImmutable $start, DateTimeImmutable $end): void {
     $start = $start->setTimezone(synk_timezone()); $end = $end->setTimezone(synk_timezone());
     if ($start->format('Y-m-d') !== $end->format('Y-m-d')) throw new SynkHttpError(422, 'appointment_crosses_day');

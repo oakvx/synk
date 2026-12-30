@@ -247,7 +247,7 @@ function openAppointment(row) {
       row.calendar_status === 'unbound' ? 'Non è collegato a Google Calendar: per cambiarlo chiama l’assistenza.' : null;
   openSheet(row.client_name,
     el('dl', { class: 'facts' }, facts.map(([label, value]) => [el('dt', { text: label }), el('dd', { text: value })])),
-    note && el('p', { class: 'note', text: note }), el('div', { class: 'actions' }, actions));
+    note && el('p', { class: 'note', text: note }), el('div', { class: 'actions' }, actions), historyOf(Number(row.appointment_id)));
 }
 
 PAGES.agenda = { load: loadAgenda, refreshEvery: 60000 };

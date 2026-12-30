@@ -1,7 +1,7 @@
 'use strict';
-/* attivita': servizi, squadra, orari. il bot rilegge tutto da solo entro un minuto e mezzo */
+/* attivita': servizi e orari (la squadra sta in team.js). il bot rilegge tutto da solo entro un minuto e mezzo */
 
-const BUSINESS_TABS = { servizi: servicesTab, squadra: teamTab, orari: hoursTab };
+const BUSINESS_TABS = { servizi: servicesTab, squadra: () => teamTab(), orari: hoursTab };
 
 async function loadBusiness({ quiet = false } = {}) {
   if (quiet) return; // qui si scrive nei moduli: niente aggiornamenti sotto le mani
@@ -53,49 +53,6 @@ function sheetForm(title, fields, work) {
   const form = el('form', { class: 'form' }, fields, el('div', { class: 'actions' }, save));
   form.addEventListener('submit', event => { event.preventDefault(); void act(save, work); });
   openSheet(title, form);
-}
-
-function teamTab() {
-  const pros = APP.catalog.professionals;
-  return el('div', { class: 'stack' },
-    el('div', { class: 'actions' }, button('Aggiungi persona', () => proSheet(null), { class: 'primary' })),
-    pros.length ? el('div', { class: 'people' }, pros.map(pro => {
-      const services = APP.catalog.assignments.filter(link => Number(link.professional_id) === Number(pro.professional_id))
-        .map(link => APP.catalog.services.find(service => Number(service.service_id) === Number(link.service_id))?.service_name).filter(Boolean);
-      const off = String(pro.days_off || '').split(',').filter(Boolean).map(day => DAY_NAMES[day - 1]);
-      return el('article', { class: `paper person${pro.is_active ? '' : ' is-off'}` }, el('h2', { text: pro.full_name }),
-        el('p', { text: services.length ? services.join(', ') : 'Nessun servizio abilitato: non può ricevere prenotazioni.' }),
-        el('p', { class: 'note', text: [pro.is_active ? '' : 'Non lavora più qui.', off.length ? `Non c’è: ${off.join(', ')}.` : '', pro.email || 'Manca l’email del calendario.'].filter(Boolean).join(' ') }),
-        el('div', { class: 'actions' }, button('Modifica', () => proSheet(pro), { class: 'quiet' })));
-    })) : empty('Aggiungi chi lavora con te.'));
-}
-function proSheet(pro) {
-  const id = Number(pro?.professional_id), days = String(pro?.days_off || '').split(',');
-  const input = {
-    name: el('input', { maxLength: 120, required: true, value: pro?.full_name || '' }),
-    email: el('input', { type: 'email', maxLength: 254, required: true, value: pro?.email || '' }),
-    active: el('input', { type: 'checkbox', checked: pro ? Boolean(pro.is_active) : true }),
-    days: DAY_NAMES.map((name, index) => el('input', { type: 'checkbox', value: index + 1, checked: days.includes(String(index + 1)) })),
-  };
-  const services = APP.catalog.services.filter(service => service.is_active).map(service => {
-    const link = APP.catalog.assignments.find(row => Number(row.professional_id) === id && Number(row.service_id) === Number(service.service_id));
-    const box = el('input', { type: 'checkbox', checked: Boolean(link) });
-    const minutes = el('input', { type: 'number', min: 5, max: 960, step: 5, value: link?.duration_min ?? service.default_duration_min, disabled: !link, 'aria-label': `Minuti per ${service.service_name}` });
-    box.addEventListener('change', () => { minutes.disabled = !box.checked; });
-    return { id: Number(service.service_id), box, minutes, node: el('div', { class: 'skill' }, el('label', { class: 'check' }, box, ` ${service.service_name}`), el('span', {}, minutes, ' min')) };
-  });
-  sheetForm(pro ? 'Modifica persona' : 'Aggiungi persona', [
-    el('div', { class: 'field-row' }, field('Nome e cognome', input.name), field('Email del suo Google Calendar', input.email)),
-    el('fieldset', { class: 'field' }, el('legend', { text: 'Giorni liberi' }), el('div', { class: 'choices' }, input.days.map((box, index) => el('label', { class: 'choice' }, box, el('span', { text: DAY_NAMES[index] }))))),
-    el('fieldset', { class: 'field' }, el('legend', { text: 'Cosa fa, e in quanto tempo' }), services.map(service => service.node), !services.length && empty('Prima aggiungi i servizi.')),
-    el('label', { class: 'check' }, input.active, ' Lavora qui'),
-  ], async () => {
-    const saved = await db('db_professional_save', { method: 'POST', body: { ...(pro ? { id } : {}), name: input.name.value, email: input.email.value, active: input.active.checked,
-      daysOff: input.days.filter(box => box.checked).map(box => Number(box.value)) } });
-    await db('db_professional_services_save', { method: 'POST', body: { professionalId: Number(saved.id),
-      services: services.filter(service => service.box.checked).map(service => ({ serviceId: service.id, durationMin: Number(service.minutes.value) })) } });
-    await afterSave(pro ? 'Scheda salvata.' : 'Fatto. Ricordati di condividere il suo Google Calendar con synk.');
-  });
 }
 
 async function hoursTab() {

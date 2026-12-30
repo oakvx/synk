@@ -50,7 +50,7 @@ test('Calendar check fails closed when a second calendar contains a busy event',
 });
 
 test('dashboard booking writer parses local timestamps to ISO with offsets before Calendar check',()=>{
-  const php=read('dashboard/api/router.php');
+  const php=read('dashboard/api/appointments.php');
   const a=php.indexOf('$startAt = synk_parse_appointment_datetime($startTime)');
   const b=php.indexOf('$startTime = $startAt->format(');
   const c=php.indexOf('assert_external_calendar_available($proId, $startTime, $endTime');
