@@ -43,9 +43,9 @@ test('waitlist does not notify twice for a duplicate slot and resets request',as
 });
 
 test('dashboard status changes validate external Calendar and forbid unsafe cancellation reactivation',()=>{
-  const source=fs.readFileSync(new URL('../dashboard/api/router.php',import.meta.url),'utf8');
-  const start=source.indexOf("if ($route === 'db_appointment_cancel')");
-  const end=source.indexOf("if ($route === 'db_appointment_delete')",start);
+  const source=fs.readFileSync(new URL('../dashboard/api/appointments.php',import.meta.url),'utf8');
+  const start=source.indexOf('function synk_set_appointment_status');
+  const end=source.length;
   const block=source.slice(start,end);
   assert.ok(start>0 && end>start);
   assert.match(block,/Cannot reactivate a cancelled appointment/);

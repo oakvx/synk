@@ -15,23 +15,23 @@ async function loadSettings({ quiet = false } = {}) {
   for (const input of $('settingsForm').querySelectorAll('[name]')) { if (input.type === 'checkbox') input.checked = settings[input.name] === '1'; else input.value = settings[input.name] || ''; }
 }
 
-async function loadWhatsapp() {
-  const panel = $('whatsappPanel');
+/** lo stesso riquadro sta nelle impostazioni e nella guida iniziale. dice se e' collegato */
+async function loadWhatsapp(panel = $('whatsappPanel')) {
   try {
     const session = await bot('/api/session/qr');
     const status = APP.status || {};
-    const safe = typeof session.qr === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(session.qr);
     if (session.connected) {
       fill(panel, el('h2', { text: 'WhatsApp è collegato' }), el('p', { text: `Il bot risponde ai clienti.${status.whatsappSince ? ` Attivo da ${FORMATS.short.format(new Date(status.whatsappSince))}, ${time(status.whatsappSince)}.` : ''}` }),
         el('p', { class: 'note', text: 'Per scollegarlo apri WhatsApp sul telefono dell’attività, Dispositivi collegati.' }));
-    } else if (safe) {
+    } else if (safeQr(session.qr)) {
       fill(panel, el('div', { class: 'qr' }, el('img', { src: session.qr, alt: 'Codice QR per collegare WhatsApp', width: 240, height: 240 }),
         el('div', {}, el('h2', { text: 'Collega WhatsApp' }), el('ol', {}, ['Prendi il telefono dell’attività e apri WhatsApp.', 'Vai in Impostazioni, Dispositivi collegati.', 'Tocca Collega un dispositivo e inquadra il codice.'].map(text => el('li', { text }))),
           el('p', { class: 'note', text: 'Chi inquadra questo codice legge i tuoi messaggi: non fotografarlo e non mandarlo a nessuno.' }))));
     } else {
       fill(panel, el('h2', { text: 'WhatsApp è scollegato' }), el('p', { text: status.whatsappRetryAt ? `Riprovo da solo alle ${time(status.whatsappRetryAt)}. Se serve, qui compare il codice da inquadrare.` : 'Sto preparando il codice da inquadrare: può volerci un minuto.' }));
     }
-  } catch (error) { fill(panel, el('h2', { text: 'WhatsApp' }), empty(errorText(error))); }
+    return session.connected === true;
+  } catch (error) { fill(panel, el('h2', { text: 'WhatsApp' }), empty(errorText(error))); return false; }
 }
 
 /** solo quello che richiede una persona. vuoto e' la situazione normale */

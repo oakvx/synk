@@ -1,0 +1,8 @@
+# Apre l'ingresso dei telefoni sulla rete Wi-Fi dell'attivita'. Si aggiunge a compose.yaml solo quando
+# lo chiedi dalla guida: la dashboard resta raggiungibile soltanto da questo computer.
+services:
+  dashboard:
+    environment:
+      SYNK_PHONES: '1'
+    ports:
+      - '${SYNK_PHONES_PORT:-8787}:8081'
