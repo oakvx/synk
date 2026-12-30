@@ -7,7 +7,7 @@ import json
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCUMENTS = [ROOT / name for name in ('README.md', 'LICENSE.md', 'SECURITY.md', 'RELEASE.md', 'docs/README.md', 'docs/brand/README.md', 'docs/WHATSAPP_MIGRATION.md', 'deploy/PRIMI_PASSI.md')]
+DOCUMENTS = [ROOT / name for name in ('README.md', 'LICENSE.md', 'SECURITY.md', 'RELEASE.md', 'docs/README.md', 'docs/brand/README.md', 'docs/WHATSAPP_MIGRATION.md', 'docs/SQUADRA.md', 'deploy/PRIMI_PASSI.md')]
 ASSETS = ROOT / 'assets'
 IMAGES = ROOT / 'docs/assets'
 checks = 0
@@ -86,4 +86,7 @@ check(package['dependencies'].get('qrcode') == '1.5.4', 'Explicit QR encoder/ver
 check(not any('@open-wa/' in name for name in lock['packages']), 'OpenWA remains in the install graph')
 check('whatsapp-web.js@1.34.7' in readme and 'WHATSAPP_MIGRATION.md' in readme, 'Current provider and migration documentation must be explicit')
 check('WhatsApp non è stato convalidato su una sessione reale' in readme or 'collaudo WhatsApp reale resta da fare' in readme, 'Do not claim live provider acceptance')
+squad = (ROOT / 'docs/SQUADRA.md').read_text(encoding='utf-8')
+for name, text in {'docs/SQUADRA.md': squad, 'SECURITY.md': (ROOT / 'SECURITY.md').read_text(encoding='utf-8'), 'deploy/PRIMI_PASSI.md': (ROOT / 'deploy/PRIMI_PASSI.md').read_text(encoding='utf-8')}.items():
+    check('non cifrato' in text or 'non è cifrato' in text, f'{name}: the phones link is plain http and must say so')
 print(f'PASS: {checks} documentation checks; {len(svgs)} self-contained SVGs, {len(previews)} WebP previews, local links and README anchors verified.')

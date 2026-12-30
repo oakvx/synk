@@ -12,16 +12,17 @@ i documenti della radice del repository e il wizard `INSTALLA_SYNK.bat`.
 | Releases e aggiornamenti | [RELEASE.md](../RELEASE.md) | Pacchetto, pubblicazione, aggiornamento e ripristino |
 | Collaudo e sicurezza | [COLLAUDO.md](../COLLAUDO.md), [SECURITY.md](../SECURITY.md) | Vincoli di utilizzo e dati |
 | Licenza | [LICENSE.md](../LICENSE.md) | A pagamento per tutti |
+| Squadra, telefoni e guida | [SQUADRA.md](SQUADRA.md) | Ruoli, ingresso dei telefoni, rischi valutati |
 | WhatsApp | [WHATSAPP_MIGRATION.md](WHATSAPP_MIGRATION.md) | Migrazione tecnica |
 | Marchio, immagini e schermate | [brand/README.md](brand/README.md) | Come si usa e come si rigenera tutto |
 
 ## Confini del repository
 
 - `src/` — bot Node.js, intent, conversazioni e integrazioni.
-- `dashboard/`, `dashboard.php`, `bridge.php` — frontend e backend PHP.
+- `dashboard/`, `dashboard.php`, `bridge.php` — frontend e backend PHP; `dashboard/phone.php` è l'ingresso dei telefoni.
 - `scripts/db/`, `scripts/deploy/` — schema, migrazioni e bootstrap.
 - `scripts/release/` — verifica della allowlist, ZIP e checksum.
-- `deploy/`, `strumenti/` — Docker e strumenti PowerShell per Windows.
+- `deploy/`, `strumenti/` — Docker, strumenti PowerShell per Windows e guida nel browser (`strumenti/guida/`).
 - `assets/` — risorse usate dal runtime. **Non** confondere con `docs/assets/`.
 - `docs/brand/` — il generatore del marchio; `docs/assets/` — le immagini che produce.
 - `tests/` — test automatici.
