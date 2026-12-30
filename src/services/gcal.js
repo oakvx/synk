@@ -314,6 +314,12 @@ export async function getCalendarClient(...args) {
   return __gcalModules.auth.getCalendarClient(...args);
 }
 
+/** L'indirizzo con cui condividere i calendari. Non e' un segreto; la chiave resta dov'e'. */
+export async function getCalendarServiceEmail() {
+  const key = await loadSAKey();
+  return typeof key?.client_email === 'string' ? key.client_email : null;
+}
+
 export async function ensureCalendarAccess(...args) {
   return __gcalModules.auth.ensureCalendarAccess(...args);
 }

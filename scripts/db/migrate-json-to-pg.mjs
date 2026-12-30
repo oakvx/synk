@@ -512,6 +512,8 @@ async function main() {
   try {
     transactionClient = await pool.connect();
     await q('BEGIN');
+    // Dati vecchi che entrano, non novita' da raccontare a chi lavora
+    await q("SELECT set_config('synk.actor','import',true)");
 
     await importConfig(cfg);
 

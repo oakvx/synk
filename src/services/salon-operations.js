@@ -81,6 +81,7 @@ export async function deleteChatData(db,chatId) {
     await client.query(`INSERT INTO public.privacy_requests(client_id,request_hash,request_kind)
       VALUES($1,$2,'erasure')`,[contact.rows[0]?.client_id||null,digest]);
     await client.query('DELETE FROM public.chat_handoffs WHERE chat_id=$1',[chatId]);
+    await client.query('DELETE FROM public.agenda_events WHERE chat_id=$1',[chatId]);
     await client.query('DELETE FROM public.waitlist_requests WHERE chat_id=$1',[chatId]);
     await client.query('DELETE FROM public.chat_sessions WHERE chat_id=$1',[chatId]);
     await client.query('COMMIT');
